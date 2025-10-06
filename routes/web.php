@@ -35,7 +35,13 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/export-pdf', [RekomendasiController::class, 'exportPDF'])->name('rekomendasi.export-pdf');
         Route::get('/history', [RekomendasiController::class, 'history'])->name('rekomendasi.history');
     });
+
+    Route::get('/history', [RekomendasiController::class, 'history'])->name('rekomendasi.history');
+        Route::delete('/history/{id}', [RekomendasiController::class, 'deleteHistory'])->name('rekomendasi.history.delete');
+        Route::delete('/history', [RekomendasiController::class, 'clearAllHistory'])->name('rekomendasi.history.clear');
 });
+
+
 
 // Admin Routes
 Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {

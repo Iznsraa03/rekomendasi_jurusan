@@ -1,61 +1,71 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# 🎓 Sistem Rekomendasi Jurusan SMKN 1 Toraja Utara
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Sistem rekomendasi jurusan berbasis web untuk **SMKN 1 Toraja Utara** yang menggunakan algoritma **Collaborative Filtering** dan **Content-Based Filtering** untuk membantu siswa memilih jurusan yang sesuai.
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## 🚀 Fitur Utama
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- 🔐 **Autentikasi User** – Login & registrasi untuk siswa dan admin  
+- 🧠 **Tes Minat & Bakat** – Form tes komprehensif untuk analisis profil siswa  
+- ⚙️ **Algoritma Rekomendasi**
+  - **Collaborative Filtering (CF)** – Berbasis similaritas pengguna  
+  - **Content-Based Filtering (CBF)** – Berbasis profil individu  
+  - **Hybrid** – Kombinasi CF + CBF  
+- 📊 **Hasil Rekomendasi** – Tampilan perbandingan dengan chart interaktif  
+- 🕘 **Riwayat Tes** – Penyimpanan dan manajemen hasil tes sebelumnya  
+- 📄 **Export PDF** – Laporan hasil rekomendasi dalam format PDF  
+- 🧭 **Admin Panel** – Kelola data jurusan, siswa, dan monitoring sistem  
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## 🛠️ Teknologi yang Digunakan
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+- **Backend**: Laravel 12, PHP 8.3  
+- **Frontend**: Tailwind CSS, Chart.js  
+- **Database**: MySQL  
+- **PDF Export**: DomPDF  
+- **Authentication**: Laravel Breeze *(optional)*  
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+---
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## 📋 Prerequisites
 
-## Laravel Sponsors
+Pastikan software berikut sudah terinstall:
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+- PHP ≥ 8.3  
+- Composer  
+- MySQL 5.7+ / MariaDB  
+- Node.js & NPM  
+- Git  
 
-### Premium Partners
+---
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+## ⚡ Quick Setup
 
-## Contributing
+### 1. Clone Repository
+```bash
+git clone https://github.com/username/sistem-rekomendasi-jurusan.git
+cd sistem-rekomendasi-jurusan
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
 
-## Code of Conduct
+# Install PHP dependencies
+composer install
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+# Install JavaScript dependencies
+npm install
 
-## Security Vulnerabilities
+# Build assets
+npm run build
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+# setup ENV
+cp .env.example .env
+php artisan key:generate
 
-## License
+# Migrasi dan Seeder
+php artisan migrate
+php artisan db:seed
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+---
+
+Apakah kamu ingin saya buatkan juga **versi file `.md`-nya langsung (README.md)** supaya bisa kamu unduh dan letakkan di root proyek Laravel kamu?

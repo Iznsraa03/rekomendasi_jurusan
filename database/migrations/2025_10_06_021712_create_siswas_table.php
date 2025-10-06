@@ -1,0 +1,31 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('siswas', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('user_id')->constrained()->onDelete('cascade');
+            $table->string('nama_lengkap');
+            $table->string('nisn')->unique();
+            $table->string('asal_sekolah');
+            $table->string('jenis_kelamin');
+            $table->string('no_hp');
+            $table->json('nilai_akademik');
+            $table->json('minat_bakat');
+            $table->json('jawaban_tes_minat');
+            $table->json('preferensi_jurusan');
+            $table->timestamps();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('siswas');
+    }
+};

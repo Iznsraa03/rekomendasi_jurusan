@@ -62,51 +62,73 @@ class AuthController extends Controller
     }
 
     public function register(Request $request)
-    {
-        $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users',
-            'password' => 'required|string|min:8|confirmed',
-            'nisn' => 'required|string|unique:siswas,nisn',
-            'asal_sekolah' => 'required|string|max:255',
-            'jenis_kelamin' => 'required|in:Laki-laki,Perempuan',
-            'no_hp' => 'required|string|max:15'
+{
+    $validator = Validator::make($request->all(), [
+        'name' => 'required|string|max:255',
+        'email' => 'required|string|email|max:255|unique:users',
+        'password' => 'required|string|min:8|confirmed',
+        'nisn' => 'required|string|unique:siswas,nisn',
+        'asal_sekolah' => 'required|string|max:255',
+        'jenis_kelamin' => 'required|in:Laki-laki,Perempuan',
+        'no_hp' => 'required|string|max:15'
+    ]);
+
+    if ($validator->fails()) {
+        \Log::error('Validation failed', ['errors' => $validator->errors()->toArray()]);
+        return redirect()->back()->withErrors($validator)->withInput();
+    }
+
+    try {
+        \DB::beginTransaction();
+
+        // Create user
+        $user = User::create([
+            'name' => $request->name,
+            'email' => $request->email,
+            'password' => Hash::make($request->password),
+            'is_admin' => false,
         ]);
 
-        if ($validator->fails()) {
-            return redirect()->back()->withErrors($validator)->withInput();
-        }
+        \Log::info('User created', ['user_id' => $user->id, 'email' => $user->email]);
 
-        try {
-            // Create user
-            $user = User::create([
-                'name' => $request->name,
-                'email' => $request->email,
-                'password' => Hash::make($request->password),
-                'is_admin' => false,
-            ]);
+        // Create siswa profile
+        $siswa = Siswa::create([
+            'user_id' => $user->id,
+            'nama_lengkap' => $request->name,
+            'nisn' => $request->nisn,
+            'asal_sekolah' => $request->asal_sekolah,
+            'jenis_kelamin' => $request->jenis_kelamin,
+            'no_hp' => $request->no_hp,
+            // Default values untuk field JSON
+            'nilai_akademik' => [],
+            'minat_bakat' => [],
+            'jawaban_tes_minat' => [],
+            'preferensi_jurusan' => []
+        ]);
 
-            // Create siswa profile
-            Siswa::create([
-                'user_id' => $user->id,
-                'nama_lengkap' => $request->name,
-                'nisn' => $request->nisn,
-                'asal_sekolah' => $request->asal_sekolah,
-                'jenis_kelamin' => $request->jenis_kelamin,
-                'no_hp' => $request->no_hp,
-            ]);
+        \Log::info('Siswa created', ['siswa_id' => $siswa->id, 'user_id' => $user->id]);
 
-            // Login user
-            Auth::login($user);
+        \DB::commit();
 
-            Log::info('Registration successful', ['user_id' => $user->id, 'email' => $user->email]);
-            return redirect()->route('dashboard')->with('success', 'Registrasi berhasil! Selamat datang di sistem rekomendasi jurusan.');
+        // Login user
+        Auth::login($user);
 
-        } catch (\Exception $e) {
-            Log::error('Registration failed', ['error' => $e->getMessage()]);
-            return redirect()->back()->with('error', 'Terjadi kesalahan saat registrasi: ' . $e->getMessage());
-        }
+        \Log::info('Registration completed successfully');
+
+        return redirect()->route('dashboard')->with('success', 'Registrasi berhasil! Selamat datang di sistem rekomendasi jurusan.');
+
+    } catch (\Exception $e) {
+        \DB::rollBack();
+        \Log::error('Registration failed', [
+            'error' => $e->getMessage(),
+            'trace' => $e->getTraceAsString()
+        ]);
+        
+        return redirect()->back()
+            ->with('error', 'Terjadi kesalahan saat registrasi: ' . $e->getMessage())
+            ->withInput();
     }
+}
 
     public function logout(Request $request)
     {

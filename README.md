@@ -1,6 +1,6 @@
-# 🎓 Sistem Rekomendasi Jurusan SMKN 1 Toraja Utara
+# 🎓 Sistem Rekomendasi Jurusan
 
-Sistem rekomendasi jurusan berbasis web untuk **SMKN 1 Toraja Utara** yang menggunakan algoritma **Collaborative Filtering** dan **Content-Based Filtering** untuk membantu siswa memilih jurusan yang sesuai.
+Sistem rekomendasi jurusan berbasis web yang menggunakan algoritma **Collaborative Filtering** dan **Content-Based Filtering** untuk membantu siswa memilih jurusan yang sesuai.
 
 ---
 
@@ -65,7 +65,3 @@ php artisan key:generate
 # Migrasi dan Seeder
 php artisan migrate
 php artisan db:seed
-
----
-
-Apakah kamu ingin saya buatkan juga **versi file `.md`-nya langsung (README.md)** supaya bisa kamu unduh dan letakkan di root proyek Laravel kamu?

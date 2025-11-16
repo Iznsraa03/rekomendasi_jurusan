@@ -139,10 +139,14 @@
     <!-- Action Buttons -->
     <div class="bg-white rounded-lg shadow-md p-6">
         <div class="flex flex-col sm:flex-row justify-center space-y-3 sm:space-y-0 sm:space-x-4">
-            <a href="{{ route('rekomendasi.export-pdf') }}" 
-               class="bg-red-600 text-white px-6 py-3 rounded-lg hover:bg-red-700 transition duration-200 font-semibold text-center">
-                <i class="fas fa-file-pdf mr-2"></i>Export PDF
-            </a>
+            <button id="exportPdfBtn" 
+               class="bg-red-600 text-white px-6 py-3 rounded-lg hover:bg-red-700 transition duration-200 font-semibold text-center flex items-center justify-center">
+            <i class="fas fa-file-pdf mr-2"></i>
+            <span id="exportText">PDF</span>
+            <span id="exportLoading" class="hidden">
+                <i class="fas fa-spinner fa-spin mr-2"></i>Memproses...
+            </span>
+        </button>
             <a href="{{ route('rekomendasi.history') }}" 
                class="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition duration-200 font-semibold text-center">
                 <i class="fas fa-history mr-2"></i>Lihat Riwayat
@@ -226,6 +230,75 @@
                 }
             }
         });
+
+        // PDF Export dengan loading state
+        document.getElementById('exportPdfBtn').addEventListener('click', function() {
+            const btn = this;
+            const exportText = document.getElementById('exportText');
+            const exportLoading = document.getElementById('exportLoading');
+            
+            // Show loading state
+            exportText.classList.add('hidden');
+            exportLoading.classList.remove('hidden');
+            btn.disabled = true;
+            
+            // Create a hidden iframe for download
+            const iframe = document.createElement('iframe');
+            iframe.style.display = 'none';
+            iframe.src = "{{ route('rekomendasi.export-pdf') }}";
+            document.body.appendChild(iframe);
+            
+            // Reset button after 3 seconds (in case download dialog doesn't trigger reset)
+            setTimeout(() => {
+                exportText.classList.remove('hidden');
+                exportLoading.classList.add('hidden');
+                btn.disabled = false;
+                document.body.removeChild(iframe);
+            }, 3000);
+            
+            // Alternative: redirect directly (simpler approach)
+        });
+        
+        // Alternative approach using fetch (more modern)
+        async function exportPdf() {
+            const btn = document.getElementById('exportPdfBtn');
+            const exportText = document.getElementById('exportText');
+            const exportLoading = document.getElementById('exportLoading');
+            
+            try {
+                // Show loading state
+                exportText.classList.add('hidden');
+                exportLoading.classList.remove('hidden');
+                btn.disabled = true;
+                
+                // Fetch the PDF
+                const response = await fetch("{{ route('rekomendasi.export-pdf') }}");
+                const blob = await response.blob();
+                
+                // Create download link
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.style.display = 'none';
+                a.href = url;
+                a.download = 'rekomendasi-jurusan-{{ $siswa->nama_lengkap }}.pdf';
+                document.body.appendChild(a);
+                a.click();
+                
+                // Cleanup
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+                
+            } catch (error) {
+                console.error('Export failed:', error);
+                alert('Terjadi kesalahan saat mengeksport PDF');
+            } finally {
+                // Reset button
+                exportText.classList.remove('hidden');
+                exportLoading.classList.add('hidden');
+                btn.disabled = false;
+            }
+        }
+        document.getElementById('exportPdfBtn').addEventListener('click', exportPdf);
     });
 </script>
 @endpush

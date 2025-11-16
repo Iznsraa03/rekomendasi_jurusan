@@ -166,35 +166,6 @@ class RekomendasiController extends Controller
         return view('rekomendasi.hasil', compact('cfRekomendasi', 'cbfRekomendasi', 'hybridRekomendasi', 'siswa'));
     }
 
-    public function exportPDF()
-    {
-        try {
-            $siswa = auth()->user()->siswa;
-            
-            if (!$siswa) {
-                return redirect()->back()->with('error', 'Data siswa tidak ditemukan.');
-            }
-            
-            $rekomendasi = Rekomendasi::with('jurusan')
-                ->where('siswa_id', $siswa->id)
-                ->where('metode', 'HYBRID')
-                ->orderBy('ranking')
-                ->get();
-
-            if ($rekomendasi->isEmpty()) {
-                return redirect()->back()->with('error', 'Tidak ada data rekomendasi untuk diexport.');
-            }
-
-            $pdf = Pdf::loadView('rekomendasi.export-pdf', compact('siswa', 'rekomendasi'));
-            
-            return $pdf->download('rekomendasi-jurusan-' . $siswa->nama_lengkap . '.pdf');
-
-        } catch (\Exception $e) {
-            Log::error('Error exporting PDF: ' . $e->getMessage());
-            return redirect()->back()->with('error', 'Terjadi kesalahan dalam mengeksport PDF.');
-        }
-    }
-
     public function history(Request $request)
     {
         try {
@@ -336,6 +307,69 @@ class RekomendasiController extends Controller
             Log::error('Error clearing all history: ' . $e->getMessage());
             return redirect()->route('rekomendasi.history')
                 ->with('error', 'Gagal menghapus semua riwayat tes.');
+        }
+    }
+
+    public function exportPDF()
+    {
+        try {
+            $siswa = auth()->user()->siswa;
+            
+            if (!$siswa) {
+                return redirect()->back()->with('error', 'Data siswa tidak ditemukan.');
+            }
+            
+            // Get all recommendations for PDF
+            $hybridRekomendasi = Rekomendasi::with('jurusan')
+                ->where('siswa_id', $siswa->id)
+                ->where('metode', 'HYBRID')
+                ->orderBy('ranking')
+                ->get();
+
+            $cfRekomendasi = Rekomendasi::with('jurusan')
+                ->where('siswa_id', $siswa->id)
+                ->where('metode', 'CF')
+                ->orderBy('ranking')
+                ->limit(5)
+                ->get();
+
+            $cbfRekomendasi = Rekomendasi::with('jurusan')
+                ->where('siswa_id', $siswa->id)
+                ->where('metode', 'CBF')
+                ->orderBy('ranking')
+                ->limit(5)
+                ->get();
+
+            if ($hybridRekomendasi->isEmpty()) {
+                return redirect()->back()->with('error', 'Tidak ada data rekomendasi untuk diexport.');
+            }
+
+            $data = [
+                'siswa' => $siswa,
+                'hybridRekomendasi' => $hybridRekomendasi,
+                'cfRekomendasi' => $cfRekomendasi,
+                'cbfRekomendasi' => $cbfRekomendasi,
+                'tanggal' => now()->format('d F Y'),
+                'waktu' => now()->format('H:i:s')
+            ];
+
+            $pdf = Pdf::loadView('rekomendasi.export-pdf', $data);
+            
+            // Set paper size and orientation
+            $pdf->setPaper('A4', 'portrait');
+            
+            // Set options for better rendering
+            $pdf->setOptions([
+                'isHtml5ParserEnabled' => true,
+                'isRemoteEnabled' => true,
+                'defaultFont' => 'sans-serif'
+            ]);
+
+            return $pdf->download('rekomendasi-jurusan-' . $siswa->nama_lengkap . '.pdf');
+
+        } catch (\Exception $e) {
+            Log::error('Error exporting PDF: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Terjadi kesalahan dalam mengeksport PDF: ' . $e->getMessage());
         }
     }
 }

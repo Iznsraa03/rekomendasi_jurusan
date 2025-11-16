@@ -9,16 +9,25 @@ use App\Models\Rekomendasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Auth;
 
 class AdminController extends Controller
 {
     public function __construct()
     {
-        $this->middleware('admin');
+        $this->middleware('auth');
+    }
+
+    private function checkAdmin()
+    {
+        if (!Auth::check() || !Auth::user()->is_admin) {
+            abort(403, 'Unauthorized access.');
+        }
     }
 
     public function dashboard()
     {
+        $this->checkAdmin();
         $stats = [
             'total_siswa' => Siswa::count(),
             'total_jurusan' => Jurusan::where('status', true)->count(),
@@ -31,7 +40,7 @@ class AdminController extends Controller
             ->limit(5)
             ->get();
 
-        $recentSiswa = Siswa::with('user')
+        $recentSiswa = Siswa::with(['user', 'rekomendasis'])
             ->orderBy('created_at', 'desc')
             ->limit(5)
             ->get();
@@ -43,7 +52,7 @@ class AdminController extends Controller
     {
         $search = $request->get('search');
 
-        $query = Siswa::with(['user', 'rekomendasi']);
+        $query = Siswa::with(['user', 'rekomendasis']);
 
         if ($search) {
             $query->where(function($q) use ($search) {
@@ -62,6 +71,7 @@ class AdminController extends Controller
 
     public function jurusanIndex(Request $request)
     {
+        $this->checkAdmin();
         $search = $request->get('search');
         $status = $request->get('status');
 
@@ -92,6 +102,7 @@ class AdminController extends Controller
 
     public function jurusanStore(Request $request)
     {
+        $this->checkAdmin();
         $validator = Validator::make($request->all(), [
             'kode_jurusan' => 'required|unique:jurusans,kode_jurusan',
             'nama_jurusan' => 'required|string|max:255',
@@ -143,6 +154,7 @@ class AdminController extends Controller
 
     public function jurusanUpdate(Request $request, Jurusan $jurusan)
     {
+        $this->checkAdmin();
         $validator = Validator::make($request->all(), [
             'kode_jurusan' => 'required|unique:jurusans,kode_jurusan,' . $jurusan->id,
             'nama_jurusan' => 'required|string|max:255',
@@ -189,6 +201,7 @@ class AdminController extends Controller
 
     public function jurusanDestroy(Jurusan $jurusan)
     {
+        $this->checkAdmin();
         try {
             // Cek apakah jurusan memiliki rekomendasi
             if ($jurusan->rekomendasis()->count() > 0) {
@@ -209,6 +222,7 @@ class AdminController extends Controller
 
     public function jurusanToggleStatus(Jurusan $jurusan)
     {
+        $this->checkAdmin();
         try {
             $jurusan->update([
                 'status' => !$jurusan->status
@@ -226,6 +240,7 @@ class AdminController extends Controller
 
     public function rekomendasiIndex(Request $request)
     {
+        $this->checkAdmin();
         $search = $request->get('search');
         $metode = $request->get('metode');
 
@@ -252,6 +267,7 @@ class AdminController extends Controller
 
     public function reports()
     {
+        $this->checkAdmin();
         $jurusanStats = Jurusan::withCount('rekomendasis')
             ->orderBy('rekomendasis_count', 'desc')
             ->get();

@@ -23,21 +23,44 @@
                 
                 <div class="flex items-center space-x-4">
                     @auth
-                        @if(auth()->user()->is_admin)
-                            <a href="{{ route('admin.dashboard') }}" class="hover:text-blue-200">
-                                <i class="fas fa-tachometer-alt mr-1"></i>Admin
-                            </a>
-                        @else
-                            <a href="{{ route('dashboard') }}" class="hover:text-blue-200">
-                                <i class="fas fa-home mr-1"></i>Dashboard
-                            </a>
-                            <a href="{{ route('rekomendasi.form') }}" class="hover:text-blue-200">
-                                <i class="fas fa-clipboard-list mr-1"></i>Tes Minat
-                            </a>
-                            <a href="{{ route('rekomendasi.history') }}" class="hover:text-blue-200">
-                                <i class="fas fa-history mr-1"></i>Riwayat
-                            </a>
-                        @endif
+                        <!-- Di dalam navigation, bagian untuk admin -->
+@if(auth()->user()->is_admin)
+    <div class="relative group">
+        <button class="flex items-center space-x-2 hover:text-blue-200">
+            <i class="fas fa-cogs"></i>
+            <span>Admin</span>
+            <i class="fas fa-chevron-down text-xs"></i>
+        </button>
+        <div class="absolute left-0 mt-2 w-48 bg-white rounded-md shadow-lg py-2 text-gray-800 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50">
+            <a href="{{ route('admin.dashboard') }}" class="block px-4 py-2 hover:bg-gray-100">
+                <i class="fas fa-tachometer-alt mr-2"></i>Dashboard
+            </a>
+            <a href="{{ route('admin.jurusan.index') }}" class="block px-4 py-2 hover:bg-gray-100">
+                <i class="fas fa-book mr-2"></i>Kelola Jurusan
+            </a>
+            <a href="{{ route('admin.siswa.index') }}" class="block px-4 py-2 hover:bg-gray-100">
+                <i class="fas fa-users mr-2"></i>Data Siswa
+            </a>
+            <a href="{{ route('admin.rekomendasi.index') }}" class="block px-4 py-2 hover:bg-gray-100">
+                <i class="fas fa-chart-bar mr-2"></i>Rekomendasi
+            </a>
+            <a href="{{ route('admin.reports') }}" class="block px-4 py-2 hover:bg-gray-100">
+                <i class="fas fa-chart-pie mr-2"></i>Laporan
+            </a>
+        </div>
+    </div>
+@else
+    <!-- Menu untuk siswa -->
+    <a href="{{ route('dashboard') }}" class="hover:text-blue-200">
+        <i class="fas fa-home mr-1"></i>Dashboard
+    </a>
+    <a href="{{ route('rekomendasi.form') }}" class="hover:text-blue-200">
+        <i class="fas fa-clipboard-list mr-1"></i>Tes Minat
+    </a>
+    <a href="{{ route('rekomendasi.history') }}" class="hover:text-blue-200">
+        <i class="fas fa-history mr-1"></i>Riwayat
+    </a>
+@endif
                         
                         <div class="relative group">
                             <button class="flex items-center space-x-2 hover:text-blue-200">

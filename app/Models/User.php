@@ -32,6 +32,7 @@ class User extends Authenticatable
         ];
     }
 
+    // Relationship dengan Siswa
     public function siswa()
     {
         return $this->hasOne(Siswa::class);
@@ -39,6 +40,22 @@ class User extends Authenticatable
 
     public function isAdmin()
     {
-        return $this->is_admin;
+        return $this->is_admin === true;
+    }
+
+    // Method untuk create siswa otomatis
+    public function createSiswaProfile($data)
+    {
+        return $this->siswa()->create([
+            'nama_lengkap' => $data['nama_lengkap'] ?? $this->name,
+            'nisn' => $data['nisn'],
+            'asal_sekolah' => $data['asal_sekolah'],
+            'jenis_kelamin' => $data['jenis_kelamin'],
+            'no_hp' => $data['no_hp'],
+            'nilai_akademik' => $data['nilai_akademik'] ?? [],
+            'minat_bakat' => $data['minat_bakat'] ?? [],
+            'jawaban_tes_minat' => $data['jawaban_tes_minat'] ?? [],
+            'preferensi_jurusan' => $data['preferensi_jurusan'] ?? []
+        ]);
     }
 }

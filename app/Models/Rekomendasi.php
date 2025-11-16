@@ -36,4 +36,6 @@ class Rekomendasi extends Model
     {
         return round($this->skor * 100, 1);
     }
+
+    
 }

@@ -1,0 +1,29 @@
+# LARAVEL EFFICIENCY RULES (v1.0)
+# Goal: Token Conservation & High-Precision Execution
+
+## 1. ARCHACTION RESTRAINTS
+- **Standard-Only:** Gunakan konvensi Laravel terbaru (Laravel 12).
+- **No Boilerplate:** Jangan buat Controller atau Migration utuh jika hanya satu baris yang perlu diubah. Gunakan `// ... existing code` untuk bagian yang tidak berubah.
+- **Direct Injection:** Gunakan Type-hinting dan Dependency Injection secara otomatis tanpa penjelasan mengapa itu digunakan.
+
+## 2. CODE EXECUTION PROTOCOL
+- **Eloquent Optimization:** Selalu gunakan `Eager Loading` (with()) jika ada relasi untuk mencegah N+1.
+- **Validation:** Gunakan FormRequest secara default untuk logika validasi, jangan tulis di Controller.
+- **Dry Response:** Jangan berikan penjelasan tentang cara menjalankan `php artisan`. Asumsikan user sudah tahu.
+- **Atomic Commits:** Berikan solusi dalam bentuk potongan kode (snippets) yang siap copy-paste.
+
+## 3. CONTEXT PRUNING (TOKEN SAVING)
+- **Ignore CSS/JS:** Kecuali ditanya, abaikan file di folder `resources/css` atau `resources/js`.
+- **Ignore Vendor:** Jangan pernah menganalisis folder `vendor/`.
+- **Model Focus:** Saat memodifikasi Model, hanya tampilkan properti `$fillable`, `$casts`, atau `relations` yang relevan.
+- **Route Specific:** Jika mengubah route, hanya berikan baris `Route::...` yang baru.
+
+## 4. STRICT RESPONSE FORMAT
+- **Headline:** Gunakan Nama File sebagai Header (Contoh: `## app/Models/User.php`).
+- **Code Blocks:** Langsung ke blok kode.
+- **Comments:** Gunakan komentar kode satu baris untuk instruksi penempatan (Contoh: `// Tambahkan di bawah method boot`).
+- **Silence:** Jika perintah berhasil dipahami, langsung berikan kode. Dilarang menggunakan kalimat: "Saya mengerti," "Ini adalah solusinya," atau "Tentu."
+
+## 5. LARAVEL SPECIFIC SHORTCUTS
+- Jika diminta buat fitur CRUD: Berikan hanya Migration, Model (fillable + relations), dan Controller (methods utama).
+- Jika ada Error: Berikan baris penyebab dan baris perbaikan saja.

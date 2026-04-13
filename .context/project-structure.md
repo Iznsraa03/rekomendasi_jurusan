@@ -21,6 +21,7 @@
         └── layouts/
             ├── app.blade.php
         └── rekomendasi/
+            ├── export-pdf.blade.php
             ├── form.blade.php
             ├── hasil.blade.php
             ├── history.blade.php
@@ -2033,6 +2034,351 @@
 </body>
 </html>
 ```
+###  Path: `/resources/views/rekomendasi/export-pdf.blade.php`
+
+```php
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Rekomendasi Jurusan - {{ $siswa->nama_lengkap }}</title>
+    <style>
+        @page {
+            margin: 20px;
+        }
+        body {
+            font-family: 'DejaVu Sans', sans-serif;
+            line-height: 1.4;
+            color: #333;
+        }
+        .header {
+            text-align: center;
+            border-bottom: 2px solid #3B82F6;
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+        .header h1 {
+            color: #1F2937;
+            margin: 0;
+            font-size: 24px;
+        }
+        .header p {
+            color: #6B7280;
+            margin: 5px 0;
+        }
+        .student-info {
+            background: #F3F4F6;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        .section {
+            margin-bottom: 25px;
+        }
+        .section-title {
+            background: #3B82F6;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 3px;
+            font-size: 16px;
+            margin-bottom: 10px;
+        }
+        .recommendation-item {
+            margin-bottom: 15px;
+            padding: 12px;
+            border-left: 4px solid #3B82F6;
+            background: #F8FAFC;
+        }
+        .ranking {
+            font-weight: bold;
+            color: #3B82F6;
+            font-size: 16px;
+        }
+        .jurusan-name {
+            font-weight: bold;
+            color: #1F2937;
+            font-size: 14px;
+        }
+        .score {
+            background: #10B981;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 12px;
+            float: right;
+        }
+        .description {
+            color: #6B7280;
+            font-size: 12px;
+            margin: 5px 0;
+        }
+        .reason {
+            color: #3B82F6;
+            font-size: 12px;
+            font-style: italic;
+        }
+        .mata-pelajaran {
+            margin-top: 8px;
+        }
+        .mata-pelajaran span {
+            background: #E5E7EB;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            margin-right: 5px;
+            display: inline-block;
+            margin-bottom: 3px;
+        }
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+        .comparison-table th,
+        .comparison-table td {
+            border: 1px solid #D1D5DB;
+            padding: 6px;
+            text-align: left;
+        }
+        .comparison-table th {
+            background: #F3F4F6;
+            font-weight: bold;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            padding-top: 10px;
+            border-top: 1px solid #E5E7EB;
+            color: #6B7280;
+            font-size: 10px;
+        }
+        .method-badge {
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: bold;
+        }
+        .cf-badge { background: #DBEAFE; color: #1E40AF; }
+        .cbf-badge { background: #D1FAE5; color: #065F46; }
+        .hybrid-badge { background: #EDE9FE; color: #5B21B6; }
+        .page-break {
+            page-break-before: always;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <h1>HASIL REKOMENDASI JURUSAN</h1>
+        <p>Sistem Rekomendasi Jurusan - SMKN 1 Toraja Utara</p>
+        <p>Dicetak pada: {{ $tanggal }} pukul {{ $waktu }}</p>
+    </div>
+
+    <!-- Student Information -->
+    <div class="student-info">
+        <table width="100%">
+            <tr>
+                <td width="50%"><strong>Nama Siswa:</strong> {{ $siswa->nama_lengkap }}</td>
+                <td width="50%"><strong>NISN:</strong> {{ $siswa->nisn }}</td>
+            </tr>
+            <tr>
+                <td><strong>Asal Sekolah:</strong> {{ $siswa->asal_sekolah }}</td>
+                <td><strong>Jenis Kelamin:</strong> {{ $siswa->jenis_kelamin }}</td>
+            </tr>
+            <tr>
+                <td><strong>No. HP:</strong> {{ $siswa->no_hp }}</td>
+                <td><strong>Email:</strong> {{ auth()->user()->email }}</td>
+            </tr>
+        </table>
+    </div>
+
+    <!-- Hybrid Recommendations -->
+    <div class="section">
+        <div class="section-title">
+            REKOMENDASI HYBRID (TERBAIK) - Kombinasi CF + CBF
+        </div>
+        
+        @foreach($hybridRekomendasi as $rekomendasi)
+        <div class="recommendation-item">
+            <div style="display: flex; justify-content: between; align-items: center; margin-bottom: 8px;">
+                <div>
+                    <span class="ranking">#{{ $rekomendasi->ranking }}</span>
+                    <span class="jurusan-name">{{ $rekomendasi->jurusan->nama_jurusan }} ({{ $rekomendasi->jurusan->kode_jurusan }})</span>
+                </div>
+                <span class="score">{{ number_format($rekomendasi->skor * 100, 1) }}% Match</span>
+            </div>
+            
+            <div class="description">
+                {{ $rekomendasi->jurusan->deskripsi }}
+            </div>
+            
+            <div class="reason">
+                <strong>Alasan:</strong> {{ $rekomendasi->alasan }}
+            </div>
+            
+            <div class="mata-pelajaran">
+                <strong>Mata Pelajaran Utama:</strong><br>
+                @foreach($rekomendasi->jurusan->mata_pelajaran_utama as $mapel)
+                <span>{{ $mapel }}</span>
+                @endforeach
+            </div>
+            
+            @if($rekomendasi->jurusan->prospek_kerja)
+            <div class="mata-pelajaran" style="margin-top: 5px;">
+                <strong>Prospek Kerja:</strong><br>
+                @foreach(array_slice($rekomendasi->jurusan->prospek_kerja, 0, 3) as $prospek)
+                <span>{{ $prospek }}</span>
+                @endforeach
+            </div>
+            @endif
+        </div>
+        @endforeach
+    </div>
+
+    <!-- Comparison Section -->
+    <div class="section">
+        <div class="section-title">
+            PERBANDINGAN METODE REKOMENDASI
+        </div>
+        
+        <table class="comparison-table">
+            <thead>
+                <tr>
+                    <th width="5%">Rank</th>
+                    <th width="35%">Jurusan</th>
+                    <th width="15%">Hybrid</th>
+                    <th width="15%">CF</th>
+                    <th width="15%">CBF</th>
+                    <th width="15%">Metode Terbaik</th>
+                </tr>
+            </thead>
+            <tbody>
+                @php
+                    $allJurusan = collect();
+                    
+                    // Collect all unique jurusan from all methods
+                    foreach ($hybridRekomendasi as $rec) {
+                        $allJurusan->put($rec->jurusan_id, [
+                            'jurusan' => $rec->jurusan,
+                            'hybrid' => $rec->skor,
+                            'cf' => 0,
+                            'cbf' => 0
+                        ]);
+                    }
+                    
+                    // Add CF scores
+                    foreach ($cfRekomendasi as $rec) {
+                        if ($allJurusan->has($rec->jurusan_id)) {
+                            $allJurusan[$rec->jurusan_id]['cf'] = $rec->skor;
+                        }
+                    }
+                    
+                    // Add CBF scores
+                    foreach ($cbfRekomendasi as $rec) {
+                        if ($allJurusan->has($rec->jurusan_id)) {
+                            $allJurusan[$rec->jurusan_id]['cbf'] = $rec->skor;
+                        }
+                    }
+                @endphp
+                
+                @foreach($allJurusan as $jurusanData)
+                @php
+                    $scores = [
+                        'hybrid' => $jurusanData['hybrid'],
+                        'cf' => $jurusanData['cf'],
+                        'cbf' => $jurusanData['cbf']
+                    ];
+                    $bestMethod = array_search(max($scores), $scores);
+                    $methodColors = [
+                        'hybrid' => 'hybrid-badge',
+                        'cf' => 'cf-badge',
+                        'cbf' => 'cbf-badge'
+                    ];
+                    $methodLabels = [
+                        'hybrid' => 'HYBRID',
+                        'cf' => 'CF',
+                        'cbf' => 'CBF'
+                    ];
+                @endphp
+                <tr>
+                    <td style="text-align: center;">{{ $loop->iteration }}</td>
+                    <td>{{ $jurusanData['jurusan']->nama_jurusan }}</td>
+                    <td style="text-align: center;">{{ number_format($jurusanData['hybrid'] * 100, 1) }}%</td>
+                    <td style="text-align: center;">{{ number_format($jurusanData['cf'] * 100, 1) }}%</td>
+                    <td style="text-align: center;">{{ number_format($jurusanData['cbf'] * 100, 1) }}%</td>
+                    <td style="text-align: center;">
+                        <span class="method-badge {{ $methodColors[$bestMethod] }}">
+                            {{ $methodLabels[$bestMethod] }}
+                        </span>
+                    </td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Method Details -->
+    <div class="page-break"></div>
+    
+    <!-- CF Recommendations -->
+    <div class="section">
+        <div class="section-title">
+            COLLABORATIVE FILTERING (CF) RECOMMENDATIONS
+        </div>
+        <p style="font-size: 12px; color: #6B7280; margin-bottom: 10px;">
+            Berbasis similaritas dengan pengguna lain yang memiliki profil serupa
+        </p>
+        
+        @foreach($cfRekomendasi as $rekomendasi)
+        <div class="recommendation-item" style="border-left-color: #3B82F6;">
+            <div style="display: flex; justify-content: between; align-items: center; margin-bottom: 5px;">
+                <div>
+                    <span class="ranking">#{{ $rekomendasi->ranking }}</span>
+                    <span class="jurusan-name">{{ $rekomendasi->jurusan->nama_jurusan }}</span>
+                </div>
+                <span class="score" style="background: #3B82F6;">{{ number_format($rekomendasi->skor * 100, 1) }}%</span>
+            </div>
+            <div class="reason" style="font-size: 11px;">
+                {{ $rekomendasi->alasan }}
+            </div>
+        </div>
+        @endforeach
+    </div>
+
+    <!-- CBF Recommendations -->
+    <div class="section">
+        <div class="section-title">
+            CONTENT-BASED FILTERING (CBF) RECOMMENDATIONS
+        </div>
+        <p style="font-size: 12px; color: #6B7280; margin-bottom: 10px;">
+            Berbasis kecocokan profil individu dengan karakteristik jurusan
+        </p>
+        
+        @foreach($cbfRekomendasi as $rekomendasi)
+        <div class="recommendation-item" style="border-left-color: #10B981;">
+            <div style="display: flex; justify-content: between; align-items: center; margin-bottom: 5px;">
+                <div>
+                    <span class="ranking">#{{ $rekomendasi->ranking }}</span>
+                    <span class="jurusan-name">{{ $rekomendasi->jurusan->nama_jurusan }}</span>
+                </div>
+                <span class="score" style="background: #10B981;">{{ number_format($rekomendasi->skor * 100, 1) }}%</span>
+            </div>
+            <div class="reason" style="font-size: 11px;">
+                {{ $rekomendasi->alasan }}
+            </div>
+        </div>
+        @endforeach
+    </div>
+
+    <!-- Footer -->
+    <div class="footer">
+        <p>Dokumen ini dicetak secara otomatis dari Sistem Rekomendasi Jurusan SMKN 1 Toraja Utara</p>
+        <p>Hasil rekomendasi bersifat sebagai panduan dan pertimbangan dalam memilih jurusan</p>
+        <p>© {{ date('Y') }} SMKN 1 Toraja Utara - All Rights Reserved</p>
+    </div>
+</body>
+</html>
+```
 ###  Path: `/resources/views/rekomendasi/form.blade.php`
 
 ```php
@@ -2383,10 +2729,14 @@
     <!-- Action Buttons -->
     <div class="bg-white rounded-lg shadow-md p-6">
         <div class="flex flex-col sm:flex-row justify-center space-y-3 sm:space-y-0 sm:space-x-4">
-            <a href="{{ route('rekomendasi.export-pdf') }}" 
-               class="bg-red-600 text-white px-6 py-3 rounded-lg hover:bg-red-700 transition duration-200 font-semibold text-center">
-                <i class="fas fa-file-pdf mr-2"></i>Export PDF
-            </a>
+            <button id="exportPdfBtn" 
+               class="bg-red-600 text-white px-6 py-3 rounded-lg hover:bg-red-700 transition duration-200 font-semibold text-center flex items-center justify-center">
+            <i class="fas fa-file-pdf mr-2"></i>
+            <span id="exportText">PDF</span>
+            <span id="exportLoading" class="hidden">
+                <i class="fas fa-spinner fa-spin mr-2"></i>Memproses...
+            </span>
+        </button>
             <a href="{{ route('rekomendasi.history') }}" 
                class="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition duration-200 font-semibold text-center">
                 <i class="fas fa-history mr-2"></i>Lihat Riwayat
@@ -2470,6 +2820,75 @@
                 }
             }
         });
+
+        // PDF Export dengan loading state
+        document.getElementById('exportPdfBtn').addEventListener('click', function() {
+            const btn = this;
+            const exportText = document.getElementById('exportText');
+            const exportLoading = document.getElementById('exportLoading');
+            
+            // Show loading state
+            exportText.classList.add('hidden');
+            exportLoading.classList.remove('hidden');
+            btn.disabled = true;
+            
+            // Create a hidden iframe for download
+            const iframe = document.createElement('iframe');
+            iframe.style.display = 'none';
+            iframe.src = "{{ route('rekomendasi.export-pdf') }}";
+            document.body.appendChild(iframe);
+            
+            // Reset button after 3 seconds (in case download dialog doesn't trigger reset)
+            setTimeout(() => {
+                exportText.classList.remove('hidden');
+                exportLoading.classList.add('hidden');
+                btn.disabled = false;
+                document.body.removeChild(iframe);
+            }, 3000);
+            
+            // Alternative: redirect directly (simpler approach)
+        });
+        
+        // Alternative approach using fetch (more modern)
+        async function exportPdf() {
+            const btn = document.getElementById('exportPdfBtn');
+            const exportText = document.getElementById('exportText');
+            const exportLoading = document.getElementById('exportLoading');
+            
+            try {
+                // Show loading state
+                exportText.classList.add('hidden');
+                exportLoading.classList.remove('hidden');
+                btn.disabled = true;
+                
+                // Fetch the PDF
+                const response = await fetch("{{ route('rekomendasi.export-pdf') }}");
+                const blob = await response.blob();
+                
+                // Create download link
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.style.display = 'none';
+                a.href = url;
+                a.download = 'rekomendasi-jurusan-{{ $siswa->nama_lengkap }}.pdf';
+                document.body.appendChild(a);
+                a.click();
+                
+                // Cleanup
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+                
+            } catch (error) {
+                console.error('Export failed:', error);
+                alert('Terjadi kesalahan saat mengeksport PDF');
+            } finally {
+                // Reset button
+                exportText.classList.remove('hidden');
+                exportLoading.classList.add('hidden');
+                btn.disabled = false;
+            }
+        }
+        document.getElementById('exportPdfBtn').addEventListener('click', exportPdf);
     });
 </script>
 @endpush
@@ -3073,11 +3492,1351 @@
 ```
 // Structure of documents
 └── app/
+    └── Console/
+        ├── Commands/
+        │   └── CheckRegistration.php
+    └── Http/
+        ├── Controllers/
+        │   ├── AdminController.php
+        │   ├── AuthController.php
+        │   ├── Controller.php
+        │   ├── DashboardController.php
+        │   ├── RekomendasiController.php
+        ├── Kernel.php
+        ├── Middleware/
+        │   └── AdminMiddleware.php
+    └── Models/
+        ├── Jurusan.php
+        ├── Rekomendasi.php
+        ├── Siswa.php
+        ├── User.php
+    └── Providers/
+        ├── AppServiceProvider.php
     └── Services/
         └── BaseRecommendationService.php
         └── CollaborativeFilteringService.php
         └── ContentBasedFilteringService.php
         └── HybridRecommendationService.php
+
+```
+###  Path: `/app/Console/Commands/CheckRegistration.php`
+
+```php
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\User;
+use App\Models\Siswa;
+use Illuminate\Console\Command;
+
+class CheckRegistration extends Command
+{
+    protected $signature = 'check:registration';
+    protected $description = 'Check user registration and siswa data';
+
+    public function handle()
+    {
+        $users = User::with('siswa')->get();
+
+        $this->info('Total Users: ' . $users->count());
+        
+        $tableData = [];
+        foreach ($users as $user) {
+            $tableData[] = [
+                'User ID' => $user->id,
+                'Name' => $user->name,
+                'Email' => $user->email,
+                'Is Admin' => $user->is_admin ? 'Yes' : 'No',
+                'Has Siswa' => $user->siswa ? 'Yes' : 'No',
+                'Siswa ID' => $user->siswa ? $user->siswa->id : 'NULL',
+                'Siswa Name' => $user->siswa ? $user->siswa->nama_lengkap : 'NULL'
+            ];
+        }
+
+        $this->table([
+            'User ID', 'Name', 'Email', 'Is Admin', 'Has Siswa', 'Siswa ID', 'Siswa Name'
+        ], $tableData);
+
+        // Check for users without siswa
+        $usersWithoutSiswa = User::whereDoesntHave('siswa')->where('is_admin', false)->get();
+        
+        if ($usersWithoutSiswa->count() > 0) {
+            $this->error('Found ' . $usersWithoutSiswa->count() . ' users without siswa data:');
+            foreach ($usersWithoutSiswa as $user) {
+                $this->line("- {$user->name} ({$user->email})");
+            }
+            
+            if ($this->confirm('Fix missing siswa data?')) {
+                $this->fixMissingSiswa($usersWithoutSiswa);
+            }
+        }
+    }
+
+    private function fixMissingSiswa($users)
+    {
+        foreach ($users as $user) {
+            try {
+                Siswa::create([
+                    'user_id' => $user->id,
+                    'nama_lengkap' => $user->name,
+                    'nisn' => 'TEMP_' . $user->id,
+                    'asal_sekolah' => 'Belum diisi',
+                    'jenis_kelamin' => 'Laki-laki',
+                    'no_hp' => '08123456789',
+                    'nilai_akademik' => [],
+                    'minat_bakat' => [],
+                    'jawaban_tes_minat' => [],
+                    'preferensi_jurusan' => []
+                ]);
+                $this->info("Fixed siswa data for user: {$user->name}");
+            } catch (\Exception $e) {
+                $this->error("Failed to fix user {$user->name}: " . $e->getMessage());
+            }
+        }
+    }
+}
+```
+###  Path: `/app/Http/Controllers/AdminController.php`
+
+```php
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use App\Models\Siswa;
+use App\Models\Jurusan;
+use App\Models\Rekomendasi;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Auth;
+
+class AdminController extends Controller
+{
+    public function __construct()
+    {
+        $this->middleware('auth');
+    }
+
+    private function checkAdmin()
+    {
+        if (!Auth::check() || !Auth::user()->is_admin) {
+            abort(403, 'Unauthorized access.');
+        }
+    }
+
+    public function dashboard()
+    {
+        $this->checkAdmin();
+        $stats = [
+            'total_siswa' => Siswa::count(),
+            'total_jurusan' => Jurusan::where('status', true)->count(),
+            'total_rekomendasi' => Rekomendasi::count(),
+            'siswa_baru' => Siswa::whereDate('created_at', today())->count()
+        ];
+
+        $topJurusan = Jurusan::withCount('rekomendasis')
+            ->orderBy('rekomendasis_count', 'desc')
+            ->limit(5)
+            ->get();
+
+        $recentSiswa = Siswa::with(['user', 'rekomendasis'])
+            ->orderBy('created_at', 'desc')
+            ->limit(5)
+            ->get();
+
+        return view('admin.dashboard', compact('stats', 'topJurusan', 'recentSiswa'));
+    }
+
+    public function siswaIndex(Request $request)
+    {
+        $search = $request->get('search');
+
+        $query = Siswa::with(['user', 'rekomendasis']);
+
+        if ($search) {
+            $query->where(function($q) use ($search) {
+                $q->where('nama_lengkap', 'like', "%{$search}%")
+                  ->orWhere('nisn', 'like', "%{$search}%")
+                  ->orWhere('asal_sekolah', 'like', "%{$search}%");
+            });
+        }
+
+        $siswa = $query->orderBy('created_at', 'desc')
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('admin.siswa.index', compact('siswa', 'search'));
+    }
+
+    public function jurusanIndex(Request $request)
+    {
+        $this->checkAdmin();
+        $search = $request->get('search');
+        $status = $request->get('status');
+
+        $query = Jurusan::withCount('rekomendasis');
+
+        if ($search) {
+            $query->where(function($q) use ($search) {
+                $q->where('nama_jurusan', 'like', "%{$search}%")
+                  ->orWhere('kode_jurusan', 'like', "%{$search}%");
+            });
+        }
+
+        if ($status !== null) {
+            $query->where('status', $status);
+        }
+
+        $jurusan = $query->orderBy('created_at', 'desc')
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('admin.jurusan.index', compact('jurusan', 'search', 'status'));
+    }
+
+    public function jurusanCreate()
+    {
+        return view('admin.jurusan.create');
+    }
+
+    public function jurusanStore(Request $request)
+    {
+        $this->checkAdmin();
+        $validator = Validator::make($request->all(), [
+            'kode_jurusan' => 'required|unique:jurusans,kode_jurusan',
+            'nama_jurusan' => 'required|string|max:255',
+            'deskripsi' => 'required|string',
+            'mata_pelajaran_utama' => 'required|array|min:1',
+            'mata_pelajaran_utama.*' => 'required|string',
+            'prospek_kerja' => 'required|array|min:1',
+            'prospek_kerja.*' => 'required|string',
+            'kriteria_minat' => 'required|array',
+            'kriteria_nilai' => 'required|array',
+            'tags' => 'required|array|min:1',
+            'tags.*' => 'required|string',
+            'status' => 'required|boolean'
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()->back()
+                ->withErrors($validator)
+                ->withInput();
+        }
+
+        try {
+            Jurusan::create([
+                'kode_jurusan' => $request->kode_jurusan,
+                'nama_jurusan' => $request->nama_jurusan,
+                'deskripsi' => $request->deskripsi,
+                'mata_pelajaran_utama' => $request->mata_pelajaran_utama,
+                'prospek_kerja' => $request->prospek_kerja,
+                'kriteria_minat' => $request->kriteria_minat,
+                'kriteria_nilai' => $request->kriteria_nilai,
+                'tags' => $request->tags,
+                'status' => $request->status
+            ]);
+
+            return redirect()->route('admin.jurusan.index')
+                ->with('success', 'Jurusan berhasil ditambahkan.');
+
+        } catch (\Exception $e) {
+            return redirect()->back()
+                ->with('error', 'Terjadi kesalahan: ' . $e->getMessage())
+                ->withInput();
+        }
+    }
+
+    public function jurusanEdit(Jurusan $jurusan)
+    {
+        return view('admin.jurusan.edit', compact('jurusan'));
+    }
+
+    public function jurusanUpdate(Request $request, Jurusan $jurusan)
+    {
+        $this->checkAdmin();
+        $validator = Validator::make($request->all(), [
+            'kode_jurusan' => 'required|unique:jurusans,kode_jurusan,' . $jurusan->id,
+            'nama_jurusan' => 'required|string|max:255',
+            'deskripsi' => 'required|string',
+            'mata_pelajaran_utama' => 'required|array|min:1',
+            'mata_pelajaran_utama.*' => 'required|string',
+            'prospek_kerja' => 'required|array|min:1',
+            'prospek_kerja.*' => 'required|string',
+            'kriteria_minat' => 'required|array',
+            'kriteria_nilai' => 'required|array',
+            'tags' => 'required|array|min:1',
+            'tags.*' => 'required|string',
+            'status' => 'required|boolean'
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()->back()
+                ->withErrors($validator)
+                ->withInput();
+        }
+
+        try {
+            $jurusan->update([
+                'kode_jurusan' => $request->kode_jurusan,
+                'nama_jurusan' => $request->nama_jurusan,
+                'deskripsi' => $request->deskripsi,
+                'mata_pelajaran_utama' => $request->mata_pelajaran_utama,
+                'prospek_kerja' => $request->prospek_kerja,
+                'kriteria_minat' => $request->kriteria_minat,
+                'kriteria_nilai' => $request->kriteria_nilai,
+                'tags' => $request->tags,
+                'status' => $request->status
+            ]);
+
+            return redirect()->route('admin.jurusan.index')
+                ->with('success', 'Jurusan berhasil diperbarui.');
+
+        } catch (\Exception $e) {
+            return redirect()->back()
+                ->with('error', 'Terjadi kesalahan: ' . $e->getMessage())
+                ->withInput();
+        }
+    }
+
+    public function jurusanDestroy(Jurusan $jurusan)
+    {
+        $this->checkAdmin();
+        try {
+            // Cek apakah jurusan memiliki rekomendasi
+            if ($jurusan->rekomendasis()->count() > 0) {
+                return redirect()->back()
+                    ->with('error', 'Tidak dapat menghapus jurusan yang sudah memiliki rekomendasi.');
+            }
+
+            $jurusan->delete();
+
+            return redirect()->route('admin.jurusan.index')
+                ->with('success', 'Jurusan berhasil dihapus.');
+
+        } catch (\Exception $e) {
+            return redirect()->back()
+                ->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
+        }
+    }
+
+    public function jurusanToggleStatus(Jurusan $jurusan)
+    {
+        $this->checkAdmin();
+        try {
+            $jurusan->update([
+                'status' => !$jurusan->status
+            ]);
+
+            $status = $jurusan->status ? 'diaktifkan' : 'dinonaktifkan';
+            return redirect()->back()
+                ->with('success', "Jurusan berhasil {$status}.");
+
+        } catch (\Exception $e) {
+            return redirect()->back()
+                ->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
+        }
+    }
+
+    public function rekomendasiIndex(Request $request)
+    {
+        $this->checkAdmin();
+        $search = $request->get('search');
+        $metode = $request->get('metode');
+
+        $query = Rekomendasi::with(['siswa.user', 'jurusan']);
+
+        if ($search) {
+            $query->whereHas('siswa', function($q) use ($search) {
+                $q->where('nama_lengkap', 'like', "%{$search}%");
+            })->orWhereHas('jurusan', function($q) use ($search) {
+                $q->where('nama_jurusan', 'like', "%{$search}%");
+            });
+        }
+
+        if ($metode && $metode !== 'all') {
+            $query->where('metode', $metode);
+        }
+
+        $rekomendasi = $query->orderBy('created_at', 'desc')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('admin.rekomendasi.index', compact('rekomendasi', 'search', 'metode'));
+    }
+
+    public function reports()
+    {
+        $this->checkAdmin();
+        $jurusanStats = Jurusan::withCount('rekomendasis')
+            ->orderBy('rekomendasis_count', 'desc')
+            ->get();
+
+        $monthlyData = Rekomendasi::select(
+                DB::raw('MONTH(created_at) as month'),
+                DB::raw('COUNT(*) as total'),
+                DB::raw('COUNT(DISTINCT siswa_id) as unique_siswa')
+            )
+            ->whereYear('created_at', date('Y'))
+            ->groupBy('month')
+            ->get();
+
+        $methodStats = Rekomendasi::select('metode')
+            ->selectRaw('COUNT(*) as total')
+            ->groupBy('metode')
+            ->get();
+
+        return view('admin.reports', compact('jurusanStats', 'monthlyData', 'methodStats'));
+    }
+}
+```
+###  Path: `/app/Http/Controllers/AuthController.php`
+
+```php
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use App\Models\Siswa;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Log;
+
+class AuthController extends Controller
+{
+    public function showLoginForm()
+    {
+        return view('auth.login');
+    }
+
+    public function login(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'email' => 'required|email',
+            'password' => 'required'
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()->back()->withErrors($validator)->withInput();
+        }
+
+        $credentials = $request->only('email', 'password');
+
+        // Debug: Cek apakah user ada
+        $user = User::where('email', $credentials['email'])->first();
+        
+        if (!$user) {
+            Log::error('Login failed: User not found', ['email' => $credentials['email']]);
+            return redirect()->back()->with('error', 'Email tidak ditemukan.')->withInput();
+        }
+
+        // Debug: Cek password
+        if (!Hash::check($credentials['password'], $user->password)) {
+            Log::error('Login failed: Password mismatch', ['email' => $credentials['email']]);
+            return redirect()->back()->with('error', 'Password salah.')->withInput();
+        }
+
+        // Debug: Cek attempt login
+        if (Auth::attempt($credentials)) {
+            $request->session()->regenerate();
+            
+            Log::info('Login successful', ['user_id' => $user->id, 'email' => $user->email]);
+            return redirect()->intended('/dashboard')->with('success', 'Login berhasil! Selamat datang kembali.');
+        }
+
+        Log::error('Login failed: Auth attempt failed', ['email' => $credentials['email']]);
+        return redirect()->back()->with('error', 'Login gagal. Silakan coba lagi.')->withInput();
+    }
+
+    public function showRegistrationForm()
+    {
+        return view('auth.register');
+    }
+
+    public function register(Request $request)
+{
+    $validator = Validator::make($request->all(), [
+        'name' => 'required|string|max:255',
+        'email' => 'required|string|email|max:255|unique:users',
+        'password' => 'required|string|min:8|confirmed',
+        'nisn' => 'required|string|unique:siswas,nisn',
+        'asal_sekolah' => 'required|string|max:255',
+        'jenis_kelamin' => 'required|in:Laki-laki,Perempuan',
+        'no_hp' => 'required|string|max:15'
+    ]);
+
+    if ($validator->fails()) {
+        \Log::error('Validation failed', ['errors' => $validator->errors()->toArray()]);
+        return redirect()->back()->withErrors($validator)->withInput();
+    }
+
+    try {
+        \DB::beginTransaction();
+
+        // Create user
+        $user = User::create([
+            'name' => $request->name,
+            'email' => $request->email,
+            'password' => Hash::make($request->password),
+            'is_admin' => false,
+        ]);
+
+        \Log::info('User created', ['user_id' => $user->id, 'email' => $user->email]);
+
+        // Create siswa profile
+        $siswa = Siswa::create([
+            'user_id' => $user->id,
+            'nama_lengkap' => $request->name,
+            'nisn' => $request->nisn,
+            'asal_sekolah' => $request->asal_sekolah,
+            'jenis_kelamin' => $request->jenis_kelamin,
+            'no_hp' => $request->no_hp,
+            // Default values untuk field JSON
+            'nilai_akademik' => [],
+            'minat_bakat' => [],
+            'jawaban_tes_minat' => [],
+            'preferensi_jurusan' => []
+        ]);
+
+        \Log::info('Siswa created', ['siswa_id' => $siswa->id, 'user_id' => $user->id]);
+
+        \DB::commit();
+
+        // Login user
+        Auth::login($user);
+
+        \Log::info('Registration completed successfully');
+
+        return redirect()->route('dashboard')->with('success', 'Registrasi berhasil! Selamat datang di sistem rekomendasi jurusan.');
+
+    } catch (\Exception $e) {
+        \DB::rollBack();
+        \Log::error('Registration failed', [
+            'error' => $e->getMessage(),
+            'trace' => $e->getTraceAsString()
+        ]);
+        
+        return redirect()->back()
+            ->with('error', 'Terjadi kesalahan saat registrasi: ' . $e->getMessage())
+            ->withInput();
+    }
+}
+
+    public function logout(Request $request)
+    {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect('/')->with('success', 'Logout berhasil.');
+    }
+}
+```
+###  Path: `/app/Http/Controllers/Controller.php`
+
+```php
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Foundation\Validation\ValidatesRequests;
+use Illuminate\Routing\Controller as BaseController;
+
+class Controller extends BaseController
+{
+    use AuthorizesRequests, ValidatesRequests;
+}
+```
+###  Path: `/app/Http/Controllers/DashboardController.php`
+
+```php
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Siswa;
+use App\Models\Jurusan;
+use App\Models\Rekomendasi;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
+
+class DashboardController extends Controller
+{
+    public function index()
+    {
+        $user = Auth::user();
+        $siswa = $user->siswa;
+        
+        if ($user->is_admin) {
+            return $this->adminDashboard();
+        }
+        
+        return $this->studentDashboard($siswa);
+    }
+
+    private function adminDashboard()
+    {
+        $stats = [
+            'total_siswa' => Siswa::count(),
+            'total_jurusan' => Jurusan::where('status', true)->count(),
+            'total_rekomendasi' => Rekomendasi::count(),
+            'siswa_baru' => Siswa::whereDate('created_at', today())->count()
+        ];
+
+        $topJurusan = Jurusan::withCount('rekomendasis')
+            ->orderBy('rekomendasis_count', 'desc')
+            ->limit(5)
+            ->get();
+
+        $recentSiswa = Siswa::with('user')
+            ->orderBy('created_at', 'desc')
+            ->limit(5)
+            ->get();
+
+        return view('admin.dashboard', compact('stats', 'topJurusan', 'recentSiswa'));
+    }
+
+    private function studentDashboard($siswa)
+    {
+        $rekomendasiTerbaru = null;
+        $totalTes = 0;
+
+        if ($siswa) {
+            $rekomendasiTerbaru = Rekomendasi::with('jurusan')
+                ->where('siswa_id', $siswa->id)
+                ->orderBy('created_at', 'desc')
+                ->first();
+
+            $totalTes = Rekomendasi::where('siswa_id', $siswa->id)->count();
+        }
+        
+        return view('dashboard', compact('siswa', 'rekomendasiTerbaru', 'totalTes'));
+    }
+}
+```
+###  Path: `/app/Http/Controllers/RekomendasiController.php`
+
+```php
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Support\Str;
+use App\Models\Siswa;
+use App\Models\Jurusan;
+use App\Models\Rekomendasi;
+use App\Services\CollaborativeFilteringService;
+use App\Services\ContentBasedFilteringService;
+use App\Services\HybridRecommendationService;
+use Illuminate\Http\Request;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Facades\Log;
+
+class RekomendasiController extends Controller
+{
+    protected $cfService;
+    protected $cbfService;
+    protected $hybridService;
+
+    public function __construct()
+    {
+        $this->cfService = new CollaborativeFilteringService();
+        $this->cbfService = new ContentBasedFilteringService();
+        $this->hybridService = new HybridRecommendationService();
+    }
+
+    public function showForm()
+    {
+        $siswa = auth()->user()->siswa;
+        $jurusanList = Jurusan::where('status', true)->get();
+        
+        return view('rekomendasi.form', compact('siswa', 'jurusanList'));
+    }
+
+    public function processRecommendation(Request $request)
+    {
+        $request->validate([
+            'nilai_akademik.matematika' => 'required|numeric|min:0|max:100',
+            'nilai_akademik.bahasa_indonesia' => 'required|numeric|min:0|max:100',
+            'nilai_akademik.bahasa_inggris' => 'required|numeric|min:0|max:100',
+            'nilai_akademik.ipa' => 'required|numeric|min:0|max:100',
+            'minat_bakat.teknologi' => 'required|numeric|min:1|max:5',
+            'minat_bakat.logika' => 'required|numeric|min:1|max:5',
+            'minat_bakat.seni' => 'required|numeric|min:1|max:5',
+            'minat_bakat.bisnis' => 'required|numeric|min:1|max:5',
+            'minat_bakat.sosial' => 'required|numeric|min:1|max:5',
+            'preferensi_jurusan' => 'required|array|min:1',
+            'jawaban_tes_minat' => 'required|array'
+        ]);
+
+        try {
+            $user = auth()->user();
+            $siswa = $user->siswa;
+
+            if (!$siswa) {
+                return redirect()->back()->with('error', 'Profil siswa tidak ditemukan.');
+            }
+
+            // Update data siswa
+            $siswa->update([
+                'nilai_akademik' => $request->nilai_akademik,
+                'minat_bakat' => $request->minat_bakat,
+                'jawaban_tes_minat' => $request->jawaban_tes_minat,
+                'preferensi_jurusan' => $request->preferensi_jurusan
+            ]);
+
+            // Hapus rekomendasi lama
+            Rekomendasi::where('siswa_id', $siswa->id)->delete();
+
+            // Generate rekomendasi dengan semua metode
+            $this->generateCFRecommendations($siswa);
+            $this->generateCBFRecommendations($siswa);
+            $this->generateHybridRecommendations($siswa);
+
+            return redirect()->route('rekomendasi.hasil')->with('success', 'Rekomendasi berhasil dihasilkan!');
+
+        } catch (\Exception $e) {
+            Log::error('Error processing recommendation: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Terjadi kesalahan dalam memproses rekomendasi.');
+        }
+    }
+
+    private function generateCFRecommendations($siswa)
+    {
+        $recommendations = $this->cfService->getRecommendations($siswa->id, 10);
+        
+        foreach ($recommendations as $rec) {
+            Rekomendasi::create([
+                'siswa_id' => $siswa->id,
+                'jurusan_id' => $rec['jurusan']->id,
+                'metode' => 'CF',
+                'skor' => $rec['skor'],
+                'ranking' => $rec['ranking'],
+                'alasan' => $rec['alasan']
+            ]);
+        }
+    }
+
+    private function generateCBFRecommendations($siswa)
+    {
+        $recommendations = $this->cbfService->getRecommendations($siswa->id, 10);
+        
+        foreach ($recommendations as $rec) {
+            Rekomendasi::create([
+                'siswa_id' => $siswa->id,
+                'jurusan_id' => $rec['jurusan']->id,
+                'metode' => 'CBF',
+                'skor' => $rec['skor'],
+                'ranking' => $rec['ranking'],
+                'alasan' => $rec['alasan']
+            ]);
+        }
+    }
+
+    private function generateHybridRecommendations($siswa)
+    {
+        $recommendations = $this->hybridService->getRecommendations($siswa->id, 10);
+        
+        foreach ($recommendations as $rec) {
+            Rekomendasi::create([
+                'siswa_id' => $siswa->id,
+                'jurusan_id' => $rec['jurusan']->id,
+                'metode' => 'HYBRID',
+                'skor' => $rec['skor'],
+                'ranking' => $rec['ranking'],
+                'alasan' => $rec['alasan']
+            ]);
+        }
+    }
+
+    public function showResult()
+    {
+        $siswa = auth()->user()->siswa;
+        
+        if (!$siswa) {
+            return redirect()->route('rekomendasi.form')->with('error', 'Silakan lengkapi data diri terlebih dahulu.');
+        }
+        
+        $cfRekomendasi = Rekomendasi::with('jurusan')
+            ->where('siswa_id', $siswa->id)
+            ->where('metode', 'CF')
+            ->orderBy('ranking')
+            ->limit(5)
+            ->get();
+
+        $cbfRekomendasi = Rekomendasi::with('jurusan')
+            ->where('siswa_id', $siswa->id)
+            ->where('metode', 'CBF')
+            ->orderBy('ranking')
+            ->limit(5)
+            ->get();
+
+        $hybridRekomendasi = Rekomendasi::with('jurusan')
+            ->where('siswa_id', $siswa->id)
+            ->where('metode', 'HYBRID')
+            ->orderBy('ranking')
+            ->limit(5)
+            ->get();
+
+        if ($cfRekomendasi->isEmpty() && $cbfRekomendasi->isEmpty() && $hybridRekomendasi->isEmpty()) {
+            return redirect()->route('rekomendasi.form')->with('info', 'Silakan isi form tes terlebih dahulu.');
+        }
+
+        return view('rekomendasi.hasil', compact('cfRekomendasi', 'cbfRekomendasi', 'hybridRekomendasi', 'siswa'));
+    }
+
+    public function history(Request $request)
+    {
+        try {
+            $siswa = auth()->user()->siswa;
+            
+            if (!$siswa) {
+                return redirect()->route('rekomendasi.form')->with('error', 'Silakan lengkapi profil siswa terlebih dahulu.');
+            }
+
+            // Get filter parameters
+            $metode = $request->get('metode');
+            $tanggal = $request->get('tanggal');
+            $search = $request->get('search');
+
+            // Base query
+            $query = Rekomendasi::with('jurusan')
+                ->where('siswa_id', $siswa->id);
+
+            // Apply filters
+            if ($metode && $metode !== 'all') {
+                $query->where('metode', $metode);
+            }
+
+            if ($tanggal) {
+                $query->whereDate('created_at', $tanggal);
+            }
+
+            if ($search) {
+                $query->whereHas('jurusan', function($q) use ($search) {
+                    $q->where('nama_jurusan', 'like', "%{$search}%")
+                      ->orWhere('kode_jurusan', 'like', "%{$search}%");
+                });
+            }
+
+            // Get paginated results
+            $riwayat = $query->orderBy('created_at', 'desc')
+                ->paginate(10)
+                ->withQueryString();
+
+            // Statistics for dashboard
+            $statistik = [
+                'total_tes' => Rekomendasi::where('siswa_id', $siswa->id)->count(),
+                'tes_hari_ini' => Rekomendasi::where('siswa_id', $siswa->id)
+                    ->whereDate('created_at', today())->count(),
+                'rata_rata_skor' => Rekomendasi::where('siswa_id', $siswa->id)
+                    ->avg('skor'),
+                'jurusan_terpopuler' => Rekomendasi::where('siswa_id', $siswa->id)
+                    ->select('jurusan_id')
+                    ->selectRaw('COUNT(*) as total')
+                    ->groupBy('jurusan_id')
+                    ->orderBy('total', 'desc')
+                    ->first()
+            ];
+
+            // Chart data for history
+            $chartData = $this->getChartData($siswa->id);
+
+            return view('rekomendasi.history', compact(
+                'riwayat', 
+                'statistik', 
+                'chartData',
+                'metode',
+                'tanggal',
+                'search'
+            ));
+
+        } catch (\Exception $e) {
+            Log::error('Error accessing history: ' . $e->getMessage());
+            return redirect()->route('dashboard')->with('error', 'Terjadi kesalahan saat mengakses riwayat.');
+        }
+    }
+
+    private function getChartData($siswaId)
+    {
+        // Data for monthly test count
+        $monthlyData = Rekomendasi::where('siswa_id', $siswaId)
+            ->selectRaw('MONTH(created_at) as month, COUNT(*) as count')
+            ->whereYear('created_at', date('Y'))
+            ->groupBy('month')
+            ->orderBy('month')
+            ->get()
+            ->pluck('count', 'month')
+            ->toArray();
+
+        // Data for method distribution
+        $methodData = Rekomendasi::where('siswa_id', $siswaId)
+            ->selectRaw('metode, COUNT(*) as count')
+            ->groupBy('metode')
+            ->get()
+            ->pluck('count', 'metode')
+            ->toArray();
+
+        // Data for top jurusan
+        $topJurusan = Rekomendasi::with('jurusan')
+            ->where('siswa_id', $siswaId)
+            ->selectRaw('jurusan_id, COUNT(*) as count, AVG(skor) as avg_skor')
+            ->groupBy('jurusan_id')
+            ->orderBy('count', 'desc')
+            ->limit(5)
+            ->get();
+
+        return [
+            'monthly' => $monthlyData,
+            'methods' => $methodData,
+            'top_jurusan' => $topJurusan
+        ];
+    }
+
+    public function deleteHistory($id)
+    {
+        try {
+            $rekomendasi = Rekomendasi::where('id', $id)
+                ->where('siswa_id', auth()->user()->siswa->id)
+                ->firstOrFail();
+
+            $rekomendasi->delete();
+
+            return redirect()->route('rekomendasi.history')
+                ->with('success', 'Riwayat tes berhasil dihapus.');
+
+        } catch (\Exception $e) {
+            Log::error('Error deleting history: ' . $e->getMessage());
+            return redirect()->route('rekomendasi.history')
+                ->with('error', 'Gagal menghapus riwayat tes.');
+        }
+    }
+
+    public function clearAllHistory()
+    {
+        try {
+            $siswa = auth()->user()->siswa;
+            
+            Rekomendasi::where('siswa_id', $siswa->id)->delete();
+
+            return redirect()->route('rekomendasi.history')
+                ->with('success', 'Semua riwayat tes berhasil dihapus.');
+
+        } catch (\Exception $e) {
+            Log::error('Error clearing all history: ' . $e->getMessage());
+            return redirect()->route('rekomendasi.history')
+                ->with('error', 'Gagal menghapus semua riwayat tes.');
+        }
+    }
+
+    public function exportPDF()
+    {
+        try {
+            $siswa = auth()->user()->siswa;
+            
+            if (!$siswa) {
+                return redirect()->back()->with('error', 'Data siswa tidak ditemukan.');
+            }
+            
+            // Get all recommendations for PDF
+            $hybridRekomendasi = Rekomendasi::with('jurusan')
+                ->where('siswa_id', $siswa->id)
+                ->where('metode', 'HYBRID')
+                ->orderBy('ranking')
+                ->get();
+
+            $cfRekomendasi = Rekomendasi::with('jurusan')
+                ->where('siswa_id', $siswa->id)
+                ->where('metode', 'CF')
+                ->orderBy('ranking')
+                ->limit(5)
+                ->get();
+
+            $cbfRekomendasi = Rekomendasi::with('jurusan')
+                ->where('siswa_id', $siswa->id)
+                ->where('metode', 'CBF')
+                ->orderBy('ranking')
+                ->limit(5)
+                ->get();
+
+            if ($hybridRekomendasi->isEmpty()) {
+                return redirect()->back()->with('error', 'Tidak ada data rekomendasi untuk diexport.');
+            }
+
+            $data = [
+                'siswa' => $siswa,
+                'hybridRekomendasi' => $hybridRekomendasi,
+                'cfRekomendasi' => $cfRekomendasi,
+                'cbfRekomendasi' => $cbfRekomendasi,
+                'tanggal' => now()->format('d F Y'),
+                'waktu' => now()->format('H:i:s')
+            ];
+
+            $pdf = Pdf::loadView('rekomendasi.export-pdf', $data);
+            
+            // Set paper size and orientation
+            $pdf->setPaper('A4', 'portrait');
+            
+            // Set options for better rendering
+            $pdf->setOptions([
+                'isHtml5ParserEnabled' => true,
+                'isRemoteEnabled' => true,
+                'defaultFont' => 'sans-serif'
+            ]);
+
+            return $pdf->download('rekomendasi-jurusan-' . $siswa->nama_lengkap . '.pdf');
+
+        } catch (\Exception $e) {
+            Log::error('Error exporting PDF: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Terjadi kesalahan dalam mengeksport PDF: ' . $e->getMessage());
+        }
+    }
+}
+```
+###  Path: `/app/Http/Kernel.php`
+
+```php
+<?php
+
+namespace App\Http;
+
+use Illuminate\Foundation\Http\Kernel as HttpKernel;
+
+class Kernel extends HttpKernel
+{
+    /**
+     * Global HTTP middleware stack.
+     *
+     * These middleware are run during every request to your application.
+     *
+     * @var array<int, class-string|string>
+     */
+    protected $middleware = [
+        // Laravel default middleware
+        \Illuminate\Foundation\Http\Middleware\CheckForMaintenanceMode::class,
+        \Illuminate\Foundation\Http\Middleware\ValidatePostSize::class,
+        \App\Http\Middleware\TrimStrings::class,
+        \Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull::class,
+        \App\Http\Middleware\TrustProxies::class,
+    ];
+
+    /**
+     * The application's route middleware groups.
+     *
+     * @var array<string, array<int, class-string|string>>
+     */
+    protected $middlewareGroups = [
+        'web' => [
+            \App\Http\Middleware\EncryptCookies::class,
+            \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+            \Illuminate\Session\Middleware\StartSession::class,
+            \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+            \App\Http\Middleware\VerifyCsrfToken::class,
+            \Illuminate\Routing\Middleware\SubstituteBindings::class,
+        ],
+
+        'api' => [
+            'throttle:api',
+            \Illuminate\Routing\Middleware\SubstituteBindings::class,
+        ],
+    ];
+
+    /**
+     * The application's route middleware.
+     *
+     * These middleware may be assigned to groups or used individually.
+     *
+     * @var array<string, class-string|string>
+     */
+    protected $routeMiddleware = [
+        'auth' => \App\Http\Middleware\Authenticate::class,
+        'auth.basic' => \Illuminate\Auth\Middleware\AuthenticateWithBasicAuth::class,
+        'cache.headers' => \Illuminate\Http\Middleware\SetCacheHeaders::class,
+        'can' => \Illuminate\Auth\Middleware\Authorize::class,
+        'guest' => \App\Http\Middleware\RedirectIfAuthenticated::class,
+        'password.confirm' => \Illuminate\Auth\Middleware\RequirePassword::class,
+        'signed' => \Illuminate\Routing\Middleware\ValidateSignature::class,
+        'throttle' => \Illuminate\Routing\Middleware\ThrottleRequests::class,
+        'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
+        'admin' => \App\Http\Middleware\AdminMiddleware::class,
+    ];
+}
+```
+###  Path: `/app/Http/Middleware/AdminMiddleware.php`
+
+```php
+<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+class AdminMiddleware
+{
+    public function handle(Request $request, Closure $next): Response
+    {
+        if (!auth()->check()) {
+            return redirect()->route('login');
+        }
+
+        if (!auth()->user()->is_admin) {
+            abort(403, 'Unauthorized access.');
+        }
+
+        return $next($request);
+    }
+}
+```
+###  Path: `/app/Models/Jurusan.php`
+
+```php
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Jurusan extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'kode_jurusan',
+        'nama_jurusan',
+        'deskripsi',
+        'mata_pelajaran_utama',
+        'prospek_kerja',
+        'kriteria_minat',
+        'kriteria_nilai',
+        'tags',
+        'status'
+    ];
+
+    protected $casts = [
+        'mata_pelajaran_utama' => 'array',
+        'prospek_kerja' => 'array',
+        'kriteria_minat' => 'array',
+        'kriteria_nilai' => 'array',
+        'tags' => 'array',
+        'status' => 'boolean'
+    ];
+
+    public function rekomendasis()
+    {
+        return $this->hasMany(Rekomendasi::class);
+    }
+
+    public function getTotalRekomendasiAttribute()
+    {
+        return $this->rekomendasis()->count();
+    }
+}
+```
+###  Path: `/app/Models/Rekomendasi.php`
+
+```php
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Rekomendasi extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'siswa_id',
+        'jurusan_id',
+        'metode',
+        'skor',
+        'ranking',
+        'alasan'
+    ];
+
+    protected $casts = [
+        'skor' => 'decimal:3'
+    ];
+
+    public function siswa()
+    {
+        return $this->belongsTo(Siswa::class);
+    }
+
+    public function jurusan()
+    {
+        return $this->belongsTo(Jurusan::class);
+    }
+
+    public function getSkorPersenAttribute()
+    {
+        return round($this->skor * 100, 1);
+    }
+
+    
+}
+```
+###  Path: `/app/Models/Siswa.php`
+
+```php
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Siswa extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'user_id',
+        'nama_lengkap',
+        'nisn',
+        'asal_sekolah',
+        'jenis_kelamin',
+        'no_hp',
+        'nilai_akademik',
+        'minat_bakat',
+        'jawaban_tes_minat',
+        'preferensi_jurusan'
+    ];
+
+    protected $casts = [
+        'nilai_akademik' => 'array',
+        'minat_bakat' => 'array',
+        'jawaban_tes_minat' => 'array',
+        'preferensi_jurusan' => 'array'
+    ];
+
+    // Relationship dengan User
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    // Relationship dengan Rekomendasi
+    public function rekomendasis()
+    {
+        return $this->hasMany(Rekomendasi::class);
+    }
+
+    // Method helper
+    public function getRataRataNilaiAttribute()
+    {
+        $nilai = $this->nilai_akademik ?? [];
+        return count($nilai) > 0 ? array_sum($nilai) / count($nilai) : 0;
+    }
+
+    public function getTotalTesAttribute()
+    {
+        return $this->rekomendasis()->count();
+    }
+}
+```
+###  Path: `/app/Models/User.php`
+
+```php
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+
+class User extends Authenticatable
+{
+    use HasFactory, Notifiable;
+
+    protected $fillable = [
+        'name',
+        'email',
+        'password',
+        'is_admin',
+        'avatar'
+    ];
+
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+            'is_admin' => 'boolean',
+        ];
+    }
+
+    // Relationship dengan Siswa
+    public function siswa()
+    {
+        return $this->hasOne(Siswa::class);
+    }
+
+    public function isAdmin()
+    {
+        return $this->is_admin === true;
+    }
+
+    // Method untuk create siswa otomatis
+    public function createSiswaProfile($data)
+    {
+        return $this->siswa()->create([
+            'nama_lengkap' => $data['nama_lengkap'] ?? $this->name,
+            'nisn' => $data['nisn'],
+            'asal_sekolah' => $data['asal_sekolah'],
+            'jenis_kelamin' => $data['jenis_kelamin'],
+            'no_hp' => $data['no_hp'],
+            'nilai_akademik' => $data['nilai_akademik'] ?? [],
+            'minat_bakat' => $data['minat_bakat'] ?? [],
+            'jawaban_tes_minat' => $data['jawaban_tes_minat'] ?? [],
+            'preferensi_jurusan' => $data['preferensi_jurusan'] ?? []
+        ]);
+    }
+}
+```
+###  Path: `/app/Providers/AppServiceProvider.php`
+
+```php
+<?php
+
+namespace App\Providers;
+
+use Illuminate\Support\ServiceProvider;
+
+class AppServiceProvider extends ServiceProvider
+{
+    /**
+     * Register any application services.
+     */
+    public function register(): void
+    {
+        //
+    }
+
+    /**
+     * Bootstrap any application services.
+     */
+    public function boot(): void
+    {
+        //
+    }
+}
 
 ```
 ###  Path: `/app/Services/BaseRecommendationService.php`
@@ -3568,6 +5327,526 @@ class HybridRecommendationService
         }
 
         return $recommendations;
+    }
+}
+```
+```
+// Structure of documents
+└── database/
+    └── migrations/
+        └── 0001_01_01_000000_create_users_table.php
+        └── 0001_01_01_000001_create_cache_table.php
+        └── 0001_01_01_000002_create_jobs_table.php
+        └── 2025_10_06_021646_create_jurusans_table.php
+        └── 2025_10_06_021712_create_siswas_table.php
+        └── 2025_10_06_021730_create_rekomendasis_table.php
+        └── 2025_10_06_021801_add_is_admin_to_users_table.php
+
+```
+###  Path: `/database/migrations/0001_01_01_000000_create_users_table.php`
+
+```php
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::create('users', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('email')->unique();
+            $table->timestamp('email_verified_at')->nullable();
+            $table->string('password');
+            $table->rememberToken();
+            $table->timestamps();
+        });
+
+        Schema::create('password_reset_tokens', function (Blueprint $table) {
+            $table->string('email')->primary();
+            $table->string('token');
+            $table->timestamp('created_at')->nullable();
+        });
+
+        Schema::create('sessions', function (Blueprint $table) {
+            $table->string('id')->primary();
+            $table->foreignId('user_id')->nullable()->index();
+            $table->string('ip_address', 45)->nullable();
+            $table->text('user_agent')->nullable();
+            $table->longText('payload');
+            $table->integer('last_activity')->index();
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::dropIfExists('users');
+        Schema::dropIfExists('password_reset_tokens');
+        Schema::dropIfExists('sessions');
+    }
+};
+
+```
+###  Path: `/database/migrations/0001_01_01_000001_create_cache_table.php`
+
+```php
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::create('cache', function (Blueprint $table) {
+            $table->string('key')->primary();
+            $table->mediumText('value');
+            $table->integer('expiration');
+        });
+
+        Schema::create('cache_locks', function (Blueprint $table) {
+            $table->string('key')->primary();
+            $table->string('owner');
+            $table->integer('expiration');
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::dropIfExists('cache');
+        Schema::dropIfExists('cache_locks');
+    }
+};
+
+```
+###  Path: `/database/migrations/0001_01_01_000002_create_jobs_table.php`
+
+```php
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::create('jobs', function (Blueprint $table) {
+            $table->id();
+            $table->string('queue')->index();
+            $table->longText('payload');
+            $table->unsignedTinyInteger('attempts');
+            $table->unsignedInteger('reserved_at')->nullable();
+            $table->unsignedInteger('available_at');
+            $table->unsignedInteger('created_at');
+        });
+
+        Schema::create('job_batches', function (Blueprint $table) {
+            $table->string('id')->primary();
+            $table->string('name');
+            $table->integer('total_jobs');
+            $table->integer('pending_jobs');
+            $table->integer('failed_jobs');
+            $table->longText('failed_job_ids');
+            $table->mediumText('options')->nullable();
+            $table->integer('cancelled_at')->nullable();
+            $table->integer('created_at');
+            $table->integer('finished_at')->nullable();
+        });
+
+        Schema::create('failed_jobs', function (Blueprint $table) {
+            $table->id();
+            $table->string('uuid')->unique();
+            $table->text('connection');
+            $table->text('queue');
+            $table->longText('payload');
+            $table->longText('exception');
+            $table->timestamp('failed_at')->useCurrent();
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::dropIfExists('jobs');
+        Schema::dropIfExists('job_batches');
+        Schema::dropIfExists('failed_jobs');
+    }
+};
+
+```
+###  Path: `/database/migrations/2025_10_06_021646_create_jurusans_table.php`
+
+```php
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('jurusans', function (Blueprint $table) {
+            $table->id();
+            $table->string('kode_jurusan')->unique();
+            $table->string('nama_jurusan');
+            $table->text('deskripsi');
+            $table->json('mata_pelajaran_utama');
+            $table->json('prospek_kerja');
+            $table->json('kriteria_minat');
+            $table->json('kriteria_nilai');
+            $table->json('tags');
+            $table->boolean('status')->default(true);
+            $table->timestamps();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('jurusans');
+    }
+};
+```
+###  Path: `/database/migrations/2025_10_06_021712_create_siswas_table.php`
+
+```php
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('siswas', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('user_id')->constrained()->onDelete('cascade');
+            $table->string('nama_lengkap');
+            $table->string('nisn')->unique();
+            $table->string('asal_sekolah');
+            $table->string('jenis_kelamin');
+            $table->string('no_hp');
+            $table->json('nilai_akademik');
+            $table->json('minat_bakat');
+            $table->json('jawaban_tes_minat');
+            $table->json('preferensi_jurusan');
+            $table->timestamps();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('siswas');
+    }
+};
+```
+###  Path: `/database/migrations/2025_10_06_021730_create_rekomendasis_table.php`
+
+```php
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('rekomendasis', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('siswa_id')->constrained()->onDelete('cascade');
+            $table->foreignId('jurusan_id')->constrained()->onDelete('cascade');
+            $table->enum('metode', ['CF', 'CBF', 'HYBRID']);
+            $table->decimal('skor', 5, 3);
+            $table->integer('ranking');
+            $table->text('alasan')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('rekomendasis');
+    }
+};
+```
+###  Path: `/database/migrations/2025_10_06_021801_add_is_admin_to_users_table.php`
+
+```php
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('users', function (Blueprint $table) {
+            $table->boolean('is_admin')->default(false);
+            $table->string('avatar')->nullable();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('users', function (Blueprint $table) {
+            $table->dropColumn(['is_admin', 'avatar']);
+        });
+    }
+};
+```
+```
+// Structure of documents
+└── database/
+    └── seeders/
+        └── DatabaseSeeder.php
+        └── JurusanSeeder.php
+        └── UserSeeder.php
+
+```
+###  Path: `/database/seeders/DatabaseSeeder.php`
+
+```php
+<?php
+
+namespace Database\Seeders;
+
+use Illuminate\Database\Seeder;
+
+class DatabaseSeeder extends Seeder
+{
+    public function run(): void
+    {
+        $this->call([
+            UserSeeder::class,
+            JurusanSeeder::class,
+        ]);
+    }
+}
+```
+###  Path: `/database/seeders/JurusanSeeder.php`
+
+```php
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Jurusan;
+use Illuminate\Database\Seeder;
+
+class JurusanSeeder extends Seeder
+{
+    public function run(): void
+    {
+        $jurusans = [
+            [
+                'kode_jurusan' => 'RPL',
+                'nama_jurusan' => 'Rekayasa Perangkat Lunak',
+                'deskripsi' => 'Jurusan yang mempelajari pengembangan software, aplikasi mobile, dan website. Fokus pada pemrograman, basis data, dan pengembangan sistem informasi.',
+                'mata_pelajaran_utama' => ['Pemrograman Web', 'Basis Data', 'Algoritma', 'Pemrograman Berorientasi Objek', 'Mobile Programming'],
+                'prospek_kerja' => ['Software Developer', 'Web Developer', 'Mobile Developer', 'Database Administrator', 'System Analyst'],
+                'kriteria_minat' => ['teknologi' => 5, 'logika' => 5, 'detail' => 4],
+                'kriteria_nilai' => ['matematika' => 75, 'bahasa_inggris' => 70],
+                'tags' => ['teknologi', 'programming', 'software', 'it'],
+                'status' => true
+            ],
+            [
+                'kode_jurusan' => 'TKJ',
+                'nama_jurusan' => 'Teknik Komputer dan Jaringan',
+                'deskripsi' => 'Jurusan yang mempelajari instalasi, maintenance, dan troubleshooting jaringan komputer serta sistem telekomunikasi.',
+                'mata_pelajaran_utama' => ['Jaringan Komputer', 'Sistem Operasi', 'Keamanan Jaringan', 'Troubleshooting', 'Administrasi Server'],
+                'prospek_kerja' => ['Network Engineer', 'System Administrator', 'IT Support', 'Cyber Security', 'Network Administrator'],
+                'kriteria_minat' => ['teknologi' => 5, 'analitis' => 4, 'problem_solving' => 4],
+                'kriteria_nilai' => ['matematika' => 70, 'ipa' => 75],
+                'tags' => ['teknologi', 'jaringan', 'hardware', 'it'],
+                'status' => true
+            ],
+            [
+                'kode_jurusan' => 'AKL',
+                'nama_jurusan' => 'Akuntansi dan Keuangan Lembaga',
+                'deskripsi' => 'Jurusan yang mempelajari akuntansi, perpajakan, dan manajemen keuangan untuk berbagai jenis lembaga dan perusahaan.',
+                'mata_pelajaran_utama' => ['Akuntansi Dasar', 'Akuntansi Keuangan', 'Perpajakan', 'Manajemen Keuangan', 'Komputer Akuntansi'],
+                'prospek_kerja' => ['Accountant', 'Financial Analyst', 'Tax Consultant', 'Auditor', 'Financial Planner'],
+                'kriteria_minat' => ['bisnis' => 4, 'analitis' => 5, 'detail' => 5],
+                'kriteria_nilai' => ['matematika' => 75, 'bahasa_indonesia' => 70],
+                'tags' => ['bisnis', 'akuntansi', 'keuangan', 'manajemen'],
+                'status' => true
+            ],
+            [
+                'kode_jurusan' => 'TBG',
+                'nama_jurusan' => 'Tata Boga',
+                'deskripsi' => 'Jurusan yang mempelajari seni kuliner, pengolahan makanan, gizi, dan manajemen usaha di bidang makanan dan minuman.',
+                'mata_pelajaran_utama' => ['Teknik Pengolahan Makanan', 'Gizi', 'Sanitasi Hygiene', 'Kue dan Roti', 'Manajemen Usaha Boga'],
+                'prospek_kerja' => ['Chef', 'Baker', 'Food Consultant', 'Catering Manager', 'Food Entrepreneur'],
+                'kriteria_minat' => ['seni' => 5, 'kreativitas' => 5, 'detail' => 4],
+                'kriteria_nilai' => ['ipa' => 70, 'kimia' => 65],
+                'tags' => ['seni', 'kuliner', 'kreatif', 'makanan'],
+                'status' => true
+            ],
+            [
+                'kode_jurusan' => 'BDP',
+                'nama_jurusan' => 'Bisnis Daring dan Pemasaran',
+                'deskripsi' => 'Jurusan yang mempelajari bisnis online, digital marketing, e-commerce, dan strategi pemasaran di era digital.',
+                'mata_pelajaran_utama' => ['Pemasaran Digital', 'E-Commerce', 'Manajemen Bisnis', 'Komunikasi Bisnis', 'Digital Advertising'],
+                'prospek_kerja' => ['Digital Marketer', 'Entrepreneur', 'Sales Manager', 'Social Media Specialist', 'E-Commerce Manager'],
+                'kriteria_minat' => ['bisnis' => 5, 'komunikasi' => 4, 'kreativitas' => 4],
+                'kriteria_nilai' => ['bahasa_indonesia' => 75, 'bahasa_inggris' => 70],
+                'tags' => ['bisnis', 'marketing', 'digital', 'e-commerce'],
+                'status' => true
+            ],
+            [
+                'kode_jurusan' => 'PH',
+                'nama_jurusan' => 'Perhotelan',
+                'deskripsi' => 'Jurusan yang mempelajari manajemen perhotelan, tata graha, food and beverage service, dan front office operation.',
+                'mata_pelajaran_utama' => ['Front Office', 'Housekeeping', 'Food and Beverage', 'Hospitality Management', 'Service Excellence'],
+                'prospek_kerja' => ['Hotel Manager', 'Front Office Staff', 'Housekeeping Supervisor', 'Event Planner', 'Restaurant Manager'],
+                'kriteria_minat' => ['sosial' => 5, 'komunikasi' => 5, 'detail' => 4],
+                'kriteria_nilai' => ['bahasa_inggris' => 75, 'bahasa_indonesia' => 70],
+                'tags' => ['sosial', 'hospitality', 'service', 'manajemen'],
+                'status' => true
+            ],
+            [
+                'kode_jurusan' => 'TPTU',
+                'nama_jurusan' => 'Teknik Pengolahan Hasil Ternak Unggas',
+                'deskripsi' => 'Jurusan yang mempelajari teknik pengolahan hasil ternak unggas, manajemen peternakan, dan pengolahan produk ternak.',
+                'mata_pelajaran_utama' => ['Manajemen Ternak Unggas', 'Pengolahan Hasil Ternak', 'Kesehatan Ternak', 'Teknologi Pengolahan', 'Kewirausahaan'],
+                'prospek_kerja' => ['Peternak', 'Pengolah Hasil Ternak', 'Quality Control', 'Wirausaha Ternak', 'Consultan Peternakan'],
+                'kriteria_minat' => ['analitis' => 4, 'bisnis' => 3, 'detail' => 4],
+                'kriteria_nilai' => ['ipa' => 70, 'biologi' => 75],
+                'tags' => ['pertanian', 'peternakan', 'produksi', 'bisnis'],
+                'status' => true
+            ]
+        ];
+
+        foreach ($jurusans as $jurusan) {
+            Jurusan::create($jurusan);
+        }
+    }
+}
+```
+###  Path: `/database/seeders/UserSeeder.php`
+
+```php
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\User;
+use App\Models\Siswa;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
+
+class UserSeeder extends Seeder
+{
+    public function run(): void
+    {
+        // Clear existing data
+        DB::statement('SET FOREIGN_KEY_CHECKS=0;');
+        User::truncate();
+        Siswa::truncate();
+        DB::statement('SET FOREIGN_KEY_CHECKS=1;');
+
+        // Create Admin User
+        $admin = User::create([
+            'name' => 'Administrator',
+            'email' => 'admin@smkn1toraja.sch.id',
+            'password' => Hash::make('password123'),
+            'is_admin' => true,
+            'email_verified_at' => now(),
+        ]);
+
+        echo "Admin user created:\n";
+        echo "Email: admin@smkn1toraja.sch.id\n";
+        echo "Password: password123\n";
+        echo "Is Admin: " . ($admin->is_admin ? 'Yes' : 'No') . "\n\n";
+
+        // Create Sample Student
+        $user = User::create([
+            'name' => 'Budi Santoso',
+            'email' => 'budi@example.com',
+            'password' => Hash::make('password123'),
+            'is_admin' => false,
+            'email_verified_at' => now(),
+        ]);
+
+        $siswa = Siswa::create([
+            'user_id' => $user->id,
+            'nama_lengkap' => 'Budi Santoso',
+            'nisn' => '1234567890',
+            'asal_sekolah' => 'SMP Negeri 1 Toraja Utara',
+            'jenis_kelamin' => 'Laki-laki',
+            'no_hp' => '081234567890',
+            'nilai_akademik' => [
+                'matematika' => 85,
+                'bahasa_indonesia' => 78,
+                'bahasa_inggris' => 82,
+                'ipa' => 79
+            ],
+            'minat_bakat' => [
+                'teknologi' => 4,
+                'logika' => 5,
+                'seni' => 2,
+                'bisnis' => 3,
+                'sosial' => 4
+            ],
+            'jawaban_tes_minat' => [
+                'problem_solving' => 5,
+                'tech_interest' => 4,
+                'creative_work' => 2,
+                'business_mind' => 3,
+                'social_skill' => 4,
+                'analysis' => 5,
+                'leadership' => 3,
+                'detail_work' => 4
+            ],
+            'preferensi_jurusan' => [
+                'teknologi' => 3,
+                'rekayasa' => 3
+            ]
+        ]);
+
+        echo "Student user created:\n";
+        echo "Email: budi@example.com\n";
+        echo "Password: password123\n";
+        echo "Is Admin: " . ($user->is_admin ? 'Yes' : 'No') . "\n\n";
+
+        // Create more sample students
+        User::factory(5)->create()->each(function ($user) {
+            Siswa::factory()->create(['user_id' => $user->id]);
+            echo "Created student: {$user->email}\n";
+        });
     }
 }
 ```

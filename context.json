@@ -16,7 +16,21 @@
                 {
                     "type": "file",
                     "sourcePaths": [
-                        "app/Services"
+                        "app/"
+                    ],
+                    "filePattern": "*"
+                },
+                {
+                    "type": "file",
+                    "sourcePaths": [
+                        "database/migrations/"
+                    ],
+                    "filePattern": "*"
+                },
+                {
+                    "type": "file",
+                    "sourcePaths": [
+                        "database/seeders/"
                     ],
                     "filePattern": "*"
                 }

@@ -170,7 +170,50 @@ class BaseRecommendationService
             // Hasilnya adalah nilai yang terjamin dalam rentang [0, 1]
             $normalized[$key] = min(1.0, max(0.0, (float) $value / $max));
         }
-        // Kembalikan array fitur yang sudah dinormalisasi
         return $normalized;
+    }
+
+    /**
+     * Menghitung skor linear berbobot dari beberapa sub-skor.
+     * 
+     * @param array $subScores Array sub-skor dengan format ['tes' => 0.8, 'akademik' => 0.7, 'minat' => 0.9]
+     * @param array $weights Bobot untuk masing-masing sub-skor ['tes' => 0.4, 'akademik' => 0.3, 'minat' => 0.3]
+     * @return array Array berisi 'total' dan 'breakdown'
+     */
+    protected function calculateWeightedScore($subScores, $weights)
+    {
+        $totalScore = 0.0;
+        $breakdown = [];
+        $totalWeight = array_sum($weights);
+
+        // Jika total bobot tidak valid, kembalikan 0
+        if ($totalWeight <= 0) {
+            return ['total' => 0.0, 'breakdown' => []];
+        }
+
+        foreach ($weights as $key => $weight) {
+            // Normalisasi bobot agar memastikan totalnya 1.0 (100%)
+            $normalizedWeight = $weight / $totalWeight;
+            
+            // Ambil sub-skor (default 0 jika tidak ada)
+            $score = $subScores[$key] ?? 0.0;
+            
+            // Hitung kontribusi = sub-skor * bobot yang dinormalisasi
+            $contribution = $score * $normalizedWeight;
+            $totalScore += $contribution;
+            
+            // Simpan breakdown (nilai asli dan persentase kontribusinya)
+            $breakdown[$key] = [
+                'score' => $score,
+                'weight' => $normalizedWeight,
+                'contribution' => $contribution,
+                'percentage' => round($contribution * 100, 2) . '%'
+            ];
+        }
+
+        return [
+            'total' => $totalScore,
+            'breakdown' => $breakdown
+        ];
     }
 }

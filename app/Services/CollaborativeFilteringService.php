@@ -46,42 +46,40 @@ class CollaborativeFilteringService extends BaseRecommendationService
      *                   'alasan' => string (penjelasan rekomendasi)
      *               ]
      */
-    public function getRecommendations($siswaId, $limit = 5)
+    public function getRecommendations($siswa, $limit = 5)
     {
         try {
-            // Ambil data siswa target dengan relasi rekomendasi dan jurusan
-            $targetSiswa = Siswa::with('rekomendasis.jurusan')->find($siswaId);
-            
-            // Jika siswa tidak ditemukan, kembalikan rekomendasi default
-            if (!$targetSiswa) {
+            // Jika input adalah ID, cari modelnya. Jika instance Siswa, gunakan langsung.
+            if (is_numeric($siswa)) {
+                $siswa = Siswa::with('rekomendasis.jurusan')->find($siswa);
+            }
+
+            // Validasi keberadaan siswa
+            if (!($siswa instanceof Siswa)) {
                 return $this->getDefaultRecommendations($limit);
             }
 
-            // Dapatkan semua siswa lain yang sudah memiliki rekomendasi untuk perhitungan kesamaan
-            // Query ini mengecualikan siswa target dan hanya mengambil siswa yang memiliki
-            // minimal satu rekomendasi (menggunakan whereHas)
-            $otherSiswa = Siswa::with('rekomendasis.jurusan')
-                ->where('id', '!=', $siswaId)
+            // Ambil data siswa lain untuk dihitung kemiripannya
+            $otherStudents = Siswa::with('rekomendasis.jurusan')
+                ->where('id', '!=', $siswa->id)
                 ->whereHas('rekomendasis')
                 ->get();
 
             // Jika tidak ada siswa lain dengan rekomendasi, gunakan rekomendasi default
-            if ($otherSiswa->isEmpty()) {
+            if ($otherStudents->isEmpty()) {
                 return $this->getDefaultRecommendations($limit);
             }
 
-            // Hitung similarity (kesamaan) antara siswa target dengan setiap siswa lain
-            // Menyimpan hasil dalam array dengan key = siswa_id dan value = nilai similarity
+            // Hitung kemiripan antara siswa target dengan setiap siswa lain
             $similarities = [];
-            foreach ($otherSiswa as $siswa) {
-                $similarity = $this->calculateSimilarity($targetSiswa, $siswa);
+            foreach ($otherStudents as $other) {
+                // calculateSimilarity mengembalikan array ['total' => float, 'breakdown' => array]
+                $matchResult = $this->calculateSimilarity($siswa, $other);
+                $similarity = $matchResult['total'];
                 
-                // Filter: hanya siswa dengan similarity > 0.2 yang dipertimbangkan
-                // Threshold 0.2 dipilih untuk memastikan hanya siswa dengan profil yang cukup serupa
-                // yang mempengaruhi rekomendasi. Nilai ini menghindari noise dari siswa dengan
-                // profil yang terlalu berbeda sambil tetap mempertahankan cukup data untuk rekomendasi
-                if ($similarity > 0.2) {
-                    $similarities[$siswa->id] = $similarity;
+                // Threshold kemiripan: turunkan dari 0.2 ke 0.1 agar lebih inklusif
+                if ($similarity > 0.1) {
+                    $similarities[$other->id] = $matchResult;
                 }
             }
 
@@ -113,67 +111,102 @@ class CollaborativeFilteringService extends BaseRecommendationService
      *
      * @param Siswa $siswa1 Objek siswa pertama (biasanya siswa target)
      * @param Siswa $siswa2 Objek siswa kedua (siswa untuk dibandingkan)
-     * @return float Nilai similarity dalam range 0.0 hingga 1.0
-     *               - 1.0 = profil identik
-     *               - 0.0 = profil sama sekali berbeda
+     * @return array Skor similarity berupa array ['total' => float, 'breakdown' => array]
      */
     private function calculateSimilarity($siswa1, $siswa2)
     {
         // Bangun vektor profil untuk kedua siswa berdasarkan minat, nilai akademik, dan preferensi
-        $profile1 = $this->buildStudentProfile($siswa1);
-        $profile2 = $this->buildStudentProfile($siswa2);
+        $profiles1 = $this->buildStudentProfile($siswa1);
+        $profiles2 = $this->buildStudentProfile($siswa2);
 
-        // Hitung dan kembalikan nilai cosine similarity
-        // Implementasi cosineSimilarity ada di parent class BaseRecommendationService
-        return $this->cosineSimilarity($profile1, $profile2);
+        // Hitung similarity untuk masing-masing dimensi
+        $subScores = [
+            'tes' => $this->cosineSimilarity($profiles1['tes'], $profiles2['tes']),
+            'akademik' => $this->cosineSimilarity($profiles1['akademik'], $profiles2['akademik']),
+            'minat' => $this->cosineSimilarity($profiles1['minat'], $profiles2['minat']),
+        ];
+
+        // Definisikan bobot untuk setiap parameter
+        $weights = [ 'tes' => 0.4, 'akademik' => 0.3, 'minat' => 0.3 ];
+
+        // Gabungkan sub-skor menggunakan pembobot yang dinormalisasi
+        return $this->calculateWeightedScore($subScores, $weights);
     }
 
     /**
      * Membangun vektor profil siswa dari berbagai atribut yang dinormalisasi
      *
-     * Profil dibuat dengan menggabungkan tiga dimensi utama:
-     * 1. Minat dan Bakat - skala 1-5 dinormalisasi ke 0.0-1.0
-     * 2. Nilai Akademik - skala 0-100 dinormalisasi ke 0.0-1.0
-     * 3. Preferensi Jurusan - skala 1-5 dinormalisasi ke 0.0-1.0
-     *
-     * Normalisasi dilakukan untuk memastikan semua dimensi memiliki skala yang sama
-     * dan tidak ada satu dimensi yang mendominasi perhitungan similarity.
-     *
      * @param Siswa $siswa Objek siswa yang akan diprofil
-     * @return array Vektor profil dengan format key => normalized_value
-     *              Contoh: ['minat_matematika' => 0.8, 'nilai_ipa' => 0.75, 'pref_teknik' => 0.6]
+     * @return array Array of Vektor profil (tes, akademik, minat)
      */
     private function buildStudentProfile($siswa)
     {
-        // Inisialisasi array kosong untuk menyimpan vektor profil
-        $profile = [];
+        // Inisialisasi array untuk menyimpan vektor profil per kategori
+        $profiles = [
+            'tes' => [],
+            'akademik' => [],
+            'minat' => []
+        ];
 
-        // ===== Dimensi 1: Minat dan Bakat (Skala 1-5) =====
-        // Mengambil data minat bakat dengan default array kosong jika tidak ada
+        // 1. Minat dan Bakat
         $minat = $siswa->minat_bakat ?? [];
+        if (is_string($minat)) { $minat = json_decode($minat, true) ?? []; }
         foreach ($minat as $key => $value) {
-            // Normalisasi ke range 0.0-1.0 dengan membagi 5.0
-            $profile["minat_{$key}"] = $value / 5.0;
+            $profiles['minat']["minat_{$key}"] = floatval($value) / 5.0;
         }
 
-        // ===== Dimensi 2: Nilai Akademik (Skala 0-100) =====
-        // Mengambil data nilai akademik dengan default array kosong jika tidak ada
+        // 2. Nilai Akademik
         $nilai = $siswa->nilai_akademik ?? [];
+        if (is_string($nilai)) { $nilai = json_decode($nilai, true) ?? []; }
         foreach ($nilai as $key => $value) {
-            // Normalisasi ke range 0.0-1.0 dengan membagi 100.0
-            $profile["nilai_{$key}"] = $value / 100.0;
+            $profiles['akademik']["nilai_{$key}"] = floatval($value) / 100.0;
         }
 
-        // ===== Dimensi 3: Preferensi Jurusan (Skala 1-5) =====
-        // Mengambil data preferensi jurusan dengan default array kosong jika tidak ada
+        // 3. Preferensi Jurusan (disatukan ke minat)
         $preferensi = $siswa->preferensi_jurusan ?? [];
+        if (is_string($preferensi)) { $preferensi = json_decode($preferensi, true) ?? []; }
         foreach ($preferensi as $key => $value) {
-            // Normalisasi ke range 0.0-1.0 dengan membagi 5.0
-            $profile["pref_{$key}"] = $value / 5.0;
+            $profiles['minat']["pref_{$key}"] = floatval($value) / 5.0;
         }
 
-        // Kembalikan vektor profil yang sudah dinormalisasi
-        return $profile;
+        // ===== Dimensi 4: Tambahan Hasil Tes Minat (Skala 1-5) =====
+        $tes = $siswa->jawaban_tes_minat ?? [];
+        
+        // Pastikan $tes adalah array
+        if (is_string($tes)) {
+            $tes = json_decode($tes, true) ?? [];
+        }
+
+        // Mapping: key tes (dari dataset/seeder) → dimensi minat yang dipengaruhi
+        $tesMapping = [
+            'problem_solving' => ['problem_solving' => 1.0, 'logika' => 0.8, 'teknologi' => 0.5],
+            'tech_interest'   => ['teknologi' => 1.0, 'logika' => 0.6, 'problem_solving' => 0.4],
+            'creative_work'   => ['seni' => 1.0, 'sosial' => 0.4, 'komunikasi' => 0.6],
+            'business_mind'   => ['bisnis' => 1.0, 'sosial' => 0.5, 'logika' => 0.4],
+            'social_skill'    => ['sosial' => 1.0, 'komunikasi' => 0.8, 'bisnis' => 0.3],
+            'analysis'        => ['logika' => 1.0, 'problem_solving' => 0.7, 'detail_work' => 0.8],
+            'leadership'      => ['sosial' => 0.7, 'bisnis' => 0.5, 'komunikasi' => 0.6],
+            'detail_work'     => ['detail_work' => 1.0, 'logika' => 0.6, 'perkantoran' => 0.8],
+        ];
+
+        $tesScores = [];
+        $tesCounts = [];
+        foreach ($tes as $key => $value) {
+            $profiles['tes']["tes_{$key}"] = floatval($value) / 5.0;
+            if (isset($tesMapping[$key])) {
+                foreach ($tesMapping[$key] as $dimension => $weight) {
+                    $tesScores[$dimension] = ($tesScores[$dimension] ?? 0) + ($value / 5.0) * $weight;
+                    $tesCounts[$dimension] = ($tesCounts[$dimension] ?? 0) + $weight;
+                }
+            }
+        }
+
+        foreach ($tesScores as $dimension => $score) {
+            $normalized = $score / ($tesCounts[$dimension] ?? 1);
+            $profiles['tes']["minat_{$dimension}"] = $normalized;
+        }
+
+        return $profiles;
     }
 
     /**
@@ -203,16 +236,22 @@ class CollaborativeFilteringService extends BaseRecommendationService
     {
         // Inisialisasi array untuk menyimpan agregat skor setiap jurusan
         $jurusanScores = [];
+        $jurusanBreakdowns = [];
         
         // Hitung total similarity dari semua siswa serupa
         // Digunakan untuk normalisasi skor akhir
-        $totalSimilarity = array_sum($similarities);
+        $totalSimilarity = 0.0;
+        foreach ($similarities as $simData) {
+            $totalSimilarity += $simData['total'];
+        }
 
         // ===== STEP 1 & 2: Hitung Weighted Score =====
-        // Iterasi melalui setiap siswa yang memiliki similarity > 0.2
-        foreach ($similarities as $siswaId => $similarity) {
+        // Iterasi melalui setiap siswa yang memiliki similarity > 0.1
+        foreach ($similarities as $siswaId => $simData) {
             // Ambil data siswa dengan relasi rekomendasi yang sudah diberikan
             $siswa = Siswa::with('rekomendasis')->find($siswaId);
+            $similarityScore = $simData['total'];
+            $similarityBreakdown = $simData['breakdown'];
             
             // Iterasi melalui semua jurusan yang direkomendasikan untuk siswa ini
             foreach ($siswa->rekomendasis as $rekom) {
@@ -220,61 +259,65 @@ class CollaborativeFilteringService extends BaseRecommendationService
                 $jurusanId = $rekom->jurusan_id;
                 
                 // Hitung weighted score: perkalian skor jurusan dengan similarity siswa
-                // Formula: skor_jurusan × similarity_siswa
-                // Ini memastikan rekomendasi dari siswa dengan profil lebih serupa
-                // memiliki bobot lebih besar dalam keputusan final
-                $weight = $rekom->skor * $similarity;
+                $weight = $rekom->skor * $similarityScore;
 
                 // Inisialisasi skor jurusan jika belum ada
                 if (!isset($jurusanScores[$jurusanId])) {
-                    $jurusanScores[$jurusanId] = 0;
+                    $jurusanScores[$jurusanId] = 0.0;
+                    $jurusanBreakdowns[$jurusanId] = ['tes' => 0.0, 'akademik' => 0.0, 'minat' => 0.0];
                 }
 
                 // Akumulasi weighted score untuk jurusan ini
-                // Setiap siswa serupa menambah skor jurusan sesuai bobot keserupaannya
                 $jurusanScores[$jurusanId] += $weight;
+                
+                // Akumulasi breakdown secara proporsional dengan similarity dan skor rekomendasi
+                foreach ($similarityBreakdown as $key => $parts) {
+                    $jurusanBreakdowns[$jurusanId][$key] += ($parts['contribution'] * $rekom->skor);
+                }
             }
         }
 
         // ===== STEP 3: Normalisasi Skor (0.0-1.0) =====
-        // Bagi setiap skor dengan total similarity untuk mendapatkan rata-rata weighted
-        // Ini mengkonversi skor raw menjadi nilai dalam range 0.0-1.0
+        // Kita menggunakan jumlah seluruh siswa serupa (count) sebagai pembagi,
+        // bukan total similarity, agar skor menjadi "strict".
+        // Skor tinggi hanya didapat jika similarity tinggi DAN rekomendasi peer tinggi.
+        $peerCount = count($similarities);
+        
         foreach ($jurusanScores as $jurusanId => $score) {
-            $jurusanScores[$jurusanId] = $totalSimilarity > 0 ? $score / $totalSimilarity : 0;
+            // Skor mentah: rata-rata (similarity * peer_score) terhadap jumlah seluruh peer
+            $finalScore = $peerCount > 0 ? ($score / $peerCount) : 0;
+            $jurusanScores[$jurusanId] = min(1.0, $finalScore);
+            
+            // Format ulang breakdowns menjadi bentuk format persentase
+            $normalizedBreakdown = [];
+            foreach ($jurusanBreakdowns[$jurusanId] as $key => $val) {
+                // Kontribusi absolut dari komponen
+                $contrib = $peerCount > 0 ? ($val / $peerCount) : 0;
+                
+                $normalizedBreakdown[$key] = [
+                    'contribution' => $contrib,
+                    'percentage' => round($contrib * 100, 2) . '%'
+                ];
+            }
+            $jurusanBreakdowns[$jurusanId] = $normalizedBreakdown;
         }
 
         // ===== STEP 4: Urutkan Skor Descending =====
-        // arsort = array reverse sort (mengurutkan dari nilai terbesar ke terkecil)
-        // Menjaga key-value association (array_key intact)
         arsort($jurusanScores);
 
         // ===== STEP 5: Ambil Top $limit Rekomendasi =====
-        // Inisialisasi array untuk menyimpan hasil akhir rekomendasi
         $recommendations = [];
-        
-        // Counter untuk ranking (urutan prioritas rekomendasi)
         $ranking = 1;
-        
-        // array_slice untuk mengambil hanya $limit jurusan teratas
-        // preserve_keys = true untuk mempertahankan jurusan_id sebagai key
+
         foreach (array_slice($jurusanScores, 0, $limit, true) as $jurusanId => $score) {
-            // Ambil data jurusan dari database
             $jurusan = Jurusan::find($jurusanId);
             
-            // Hanya masukkan ke rekomendasi jika jurusan ditemukan di database
             if ($jurusan) {
                 $recommendations[] = [
-                    // Objek model Jurusan dengan semua attributenya
                     'jurusan' => $jurusan,
-                    
-                    // Skor final dalam range 0.0-1.0
-                    // min(1.0, $score) memastikan skor tidak pernah melebihi 1.0
-                    'skor' => min(1.0, $score),
-                    
-                    // Urutan prioritas rekomendasi (1 = paling prioritas)
+                    'skor' => $score,
+                    'breakdown' => $jurusanBreakdowns[$jurusanId],
                     'ranking' => $ranking++,
-                    
-                    // Penjelasan mengapa jurusan ini direkomendasikan
                     'alasan' => 'Berdasarkan kesamaan dengan siswa lain yang memiliki profil serupa'
                 ];
             }
@@ -321,6 +364,11 @@ class CollaborativeFilteringService extends BaseRecommendationService
                 // Skor neutral 0.5 untuk rekomendasi default
                 // Nilai ini menunjukkan rekomendasi tanpa analisis mendalam
                 'skor' => 0.5,
+                'breakdown' => [
+                    'tes' => ['contribution' => 0.0, 'percentage' => '0%'],
+                    'akademik' => ['contribution' => 0.0, 'percentage' => '0%'],
+                    'minat' => ['contribution' => 0.0, 'percentage' => '0%']
+                ],
                 
                 // Ranking berdasarkan urutan dalam query (1-indexed)
                 'ranking' => $index + 1,

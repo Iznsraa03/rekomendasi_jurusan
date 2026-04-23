@@ -76,11 +76,17 @@ class HybridRecommendationService
         // Ambil rekomendasi dari Collaborative Filtering dengan limit * 2
         // Alasan limit * 2: untuk mendapatkan lebih banyak kandidat sebelum filtering,
         // sehingga hasil akhir (top-$limit) lebih akurat setelah hybrid scoring
-        $cfRecommendations = $this->cfService->getRecommendations($siswaId, $limit * 2);
-
-        // Ambil rekomendasi dari Content-Based Filtering dengan limit * 2
+        $cfRecommendations = $this->cfService->getRecommendations($siswaId, $limit * 2);        // Ambil rekomendasi dari Content-Based Filtering dengan limit * 2
         // Alasan yang sama seperti CF: lebih banyak kandidat = hasil hybrid lebih baik
         $cbfRecommendations = $this->cbfService->getRecommendations($siswaId, $limit * 2);
+
+        // Cek apakah CF memberikan hasil riil atau default
+        // Jika alasan rekomendasi pertama adalah default, anggap seluruh hasil CF adalah default
+        $isCfDefault = false;
+        if (!empty($cfRecommendations) && isset($cfRecommendations[0]['alasan']) && 
+            $cfRecommendations[0]['alasan'] === 'Rekomendasi default berdasarkan ketersediaan jurusan') {
+            $isCfDefault = true;
+        }
 
         // Array untuk menampung skor gabungan dari kedua metode
         $combinedScores = [];
@@ -96,7 +102,9 @@ class HybridRecommendationService
             $combinedScores[$jurusanId] = [
                 'jurusan' => $rec['jurusan'],        // Objek jurusan
                 'cf_score' => $rec['skor'],          // Skor dari CF
+                'cf_breakdown' => $rec['breakdown'] ?? [], // Breakdown komponen dari CF
                 'cbf_score' => 0,                    // Placeholder untuk skor CBF
+                'cbf_breakdown' => [],                 // Placeholder breakdown CBF
                 'alasan' => $rec['alasan']           // Alasan dari CF
             ];
         }
@@ -111,17 +119,24 @@ class HybridRecommendationService
             if (isset($combinedScores[$jurusanId])) {
                 // Jurusan sudah ada: update skor CBF dan gabungkan alasan
                 $combinedScores[$jurusanId]['cbf_score'] = $rec['skor'];
+                $combinedScores[$jurusanId]['cbf_breakdown'] = $rec['breakdown'] ?? [];
 
-                // Gabungkan alasan dari CF dan CBF dengan separator " | "
-                // Format: "[Alasan CF] | [Alasan CBF]"
-                $combinedScores[$jurusanId]['alasan'] .= " | " . $rec['alasan'];
+                // Gabungkan alasan jika CF bukan default
+                if (!$isCfDefault) {
+                    $combinedScores[$jurusanId]['alasan'] .= " | " . $rec['alasan'];
+                } else {
+                    // Jika CF default, gunakan alasan dari CBF saja karena lebih relevan
+                    $combinedScores[$jurusanId]['alasan'] = $rec['alasan'];
+                }
             } else {
                 // Jurusan belum ada: inisialisasi entry baru dengan skor CBF
-                // CF score diset 0 karena tidak ada di rekomendasi CF
+                // CF score diset 0 atau 0.5 sesuai status default
                 $combinedScores[$jurusanId] = [
                     'jurusan' => $rec['jurusan'],        // Objek jurusan
-                    'cf_score' => 0,                     // Placeholder (tidak ada dari CF)
+                    'cf_score' => $isCfDefault ? 0.5 : 0,  // Placeholder
+                    'cf_breakdown' => [],                // Placeholder breakdown CF
                     'cbf_score' => $rec['skor'],         // Skor dari CBF
+                    'cbf_breakdown' => $rec['breakdown'] ?? [], // Breakdown dari CBF
                     'alasan' => $rec['alasan']           // Alasan dari CBF
                 ];
             }
@@ -132,25 +147,37 @@ class HybridRecommendationService
 
         // Iterasi setiap jurusan yang memiliki skor gabungan dari CF dan/atau CBF
         foreach ($combinedScores as $jurusanId => $data) {
-            // Hitung skor hybrid dengan formula weighted average:
-            // Hybrid Score = (CF_Score × 0.4) + (CBF_Score × 0.6)
-            //
-            // Penjelasan bobot:
-            // - CF (0.4 / 40%): Rekomendasi berbasis preferensi siswa lain yang mirip
-            // - CBF (0.6 / 60%): Rekomendasi berbasis kesamaan atribut/karakteristik jurusan
-            //
-            // CBF diberi bobot lebih tinggi karena:
-            // 1. Lebih personal: cocok untuk siswa baru tanpa riwayat interaksi
-            // 2. Stabil: tidak terpengaruh oleh trend siswa lain yang mungkin salah
-            // 3. Transparan: alasan rekomendasi lebih jelas (atribut jurusan yang cocok)
-            // 4. Cold-start problem: lebih baik menangani siswa baru
-            $hybridScore = ($data['cf_score'] * 0.4) + ($data['cbf_score'] * 0.6);
+            $hybridBreakdown = [
+                'tes' => ['contribution' => 0.0, 'percentage' => '0%'],
+                'akademik' => ['contribution' => 0.0, 'percentage' => '0%'],
+                'minat' => ['contribution' => 0.0, 'percentage' => '0%']
+            ];
+
+            // Hitung skor hybrid dengan formula dinamis:
+            if ($isCfDefault) {
+                // Jika CF default, berikan bobot 100% pada CBF karena lebih akurat secara individu
+                $hybridScore = $data['cbf_score'];
+                if (!empty($data['cbf_breakdown'])) {
+                    $hybridBreakdown = $data['cbf_breakdown'];
+                }
+            } else {
+                // Jika CF riil, gunakan formula weighted average asli (40/60)
+                $hybridScore = ($data['cf_score'] * 0.4) + ($data['cbf_score'] * 0.6);
+                
+                foreach (['tes', 'akademik', 'minat'] as $key) {
+                    $cfContrib = $data['cf_breakdown'][$key]['contribution'] ?? 0;
+                    $cbfContrib = $data['cbf_breakdown'][$key]['contribution'] ?? 0;
+                    
+                    $hybridBreakdown[$key]['contribution'] = ($cfContrib * 0.4) + ($cbfContrib * 0.6);
+                    $hybridBreakdown[$key]['percentage'] = number_format($hybridBreakdown[$key]['contribution'] * 100, 1) . '%';
+                }
+            }
 
             // Simpan skor hybrid, capping maksimal 1.0 untuk normalisasi
-            // Min(1.0, score) memastikan skor tidak melebihi 1.0 (perfect score)
             $finalScores[$jurusanId] = [
                 'jurusan' => $data['jurusan'],
-                'skor' => min(1.0, $hybridScore),
+                'skor' => min(1.0, (float)$hybridScore),
+                'breakdown' => $hybridBreakdown,
                 'alasan' => $data['alasan']
             ];
         }
@@ -180,6 +207,7 @@ class HybridRecommendationService
             $recommendations[] = [
                 'jurusan' => $data['jurusan'],              // Objek model Jurusan
                 'skor' => $data['skor'],                    // Skor hybrid (0-1)
+                'breakdown' => $data['breakdown'],          // Rincian proporsi pendukung skor
                 'ranking' => $ranking++,                    // Nomor urut (1, 2, 3, ...)
                 'alasan' => $data['alasan'],                // Alasan gabungan CF + CBF
                 'metode' => 'HYBRID'                        // Identifier metode rekomendasi

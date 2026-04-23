@@ -4,11 +4,17 @@ namespace Database\Seeders;
 
 use App\Models\Jurusan;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class JurusanSeeder extends Seeder
 {
     public function run(): void
     {
+        // Truncate dulu agar aman dijalankan ulang
+        DB::statement('SET FOREIGN_KEY_CHECKS=0;');
+        Jurusan::truncate();
+        DB::statement('SET FOREIGN_KEY_CHECKS=1;');
+
         $jurusans = [
             [
                 'kode_jurusan' => 'TKJ',
@@ -68,7 +74,10 @@ class JurusanSeeder extends Seeder
         ];
 
         foreach ($jurusans as $jurusan) {
-            Jurusan::create($jurusan);
+            Jurusan::updateOrCreate(
+                ['kode_jurusan' => $jurusan['kode_jurusan']],
+                $jurusan
+            );
         }
     }
 }

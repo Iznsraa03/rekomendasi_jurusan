@@ -40,14 +40,17 @@ class ContentBasedFilteringService extends BaseRecommendationService
      *                   'alasan' => string
      *               ]
      */
-    public function getRecommendations($siswaId, $limit = 5)
+    public function getRecommendations($siswa, $limit = 5)
     {
         try {
-            // Cari data siswa berdasarkan ID yang diberikan
-            $siswa = Siswa::find($siswaId);
+            // Jika input adalah ID (integer/string numerik), cari modelnya
+            // Jika input sudah merupakan instance model Siswa, gunakan langsung
+            if (is_numeric($siswa)) {
+                $siswa = Siswa::find($siswa);
+            }
             
-            // Jika siswa tidak ditemukan, kembalikan rekomendasi default (random)
-            if (!$siswa) {
+            // Jika siswa tidak ditemukan atau input tidak valid, kembalikan rekomendasi default
+            if (!($siswa instanceof Siswa)) {
                 return $this->getDefaultRecommendations($limit);
             }
 
@@ -56,28 +59,27 @@ class ContentBasedFilteringService extends BaseRecommendationService
             
             // Hitung skor kecocokan untuk setiap jurusan
             $scores = [];
+            $breakdowns = [];
             foreach ($jurusanList as $jurusan) {
-                // calculateMatchScore menghitung nilai kecocokan (0.0 - 1.0) antara siswa dan jurusan
-                $score = $this->calculateMatchScore($siswa, $jurusan);
-                $scores[$jurusan->id] = $score;
+                // calculateMatchScore mengembalikan array ['total' => float, 'breakdown' => array]
+                $matchResult = $this->calculateMatchScore($siswa, $jurusan);
+                $scores[$jurusan->id] = $matchResult['total'];
+                $breakdowns[$jurusan->id] = $matchResult['breakdown'];
             }
 
             // Urutkan skor dari tertinggi ke terendah (descending order)
             arsort($scores);
 
-            // Ambil top N jurusan dengan skor tertinggi dan format hasilnya
             $recommendations = [];
             $ranking = 1;
             foreach (array_slice($scores, 0, $limit, true) as $jurusanId => $score) {
-                // Ambil detail jurusan berdasarkan ID
                 $jurusan = Jurusan::find($jurusanId);
                 if ($jurusan) {
-                    // Susun array rekomendasi dengan semua informasi yang diperlukan
                     $recommendations[] = [
                         'jurusan' => $jurusan,
                         'skor' => $score,
+                        'breakdown' => $breakdowns[$jurusanId],
                         'ranking' => $ranking++,
-                        // generateReason membuat penjelasan kenapa jurusan ini direkomendasikan
                         'alasan' => $this->generateReason($siswa, $jurusan, $score)
                     ];
                 }
@@ -106,26 +108,36 @@ class ContentBasedFilteringService extends BaseRecommendationService
      *
      * @param Siswa $siswa Model siswa dengan profil lengkap
      * @param Jurusan $jurusan Model jurusan dengan kriteria lengkap
-     * @return float Skor kecocokan antara 0.0 hingga 1.0
+     * @return array Skor kecocokan berbentuk array ['total' => float, 'breakdown' => array]
      */
     private function calculateMatchScore($siswa, $jurusan)
     {
-        // Bangun representasi vektor profil siswa dari data minat, nilai, dan tes
-        $siswaProfile = $this->buildSiswaProfile($siswa);
-        // Bangun representasi vektor profil jurusan dari kriteria dan tags
-        $jurusanProfile = $this->buildJurusanProfile($jurusan);
+        // Bangun representasi vektor profil siswa dari data minat, nilai, dan tes (terbagi dalam array)
+        $siswaProfiles = $this->buildSiswaProfile($siswa);
+        // Bangun representasi vektor profil jurusan dari kriteria dan tags (terbagi dalam array)
+        $jurusanProfiles = $this->buildJurusanProfile($jurusan);
 
-        // Hitung cosine similarity: mengukur kesamaan sudut antara dua vektor profil
-        // Semakin dekat sudutnya (semakin kecil), semakin mirip profilnya (nilai mendekati 1.0)
-        $similarity = $this->cosineSimilarity($siswaProfile, $jurusanProfile);
+        // Hitung similarity untuk masing-masing dimensi
+        $subScores = [
+            'tes' => $this->cosineSimilarity($siswaProfiles['tes'], $jurusanProfiles['tes']),
+            'akademik' => $this->cosineSimilarity($siswaProfiles['akademik'], $jurusanProfiles['akademik']),
+            'minat' => $this->cosineSimilarity($siswaProfiles['minat'], $jurusanProfiles['minat']),
+        ];
 
-        // Tambahkan bonus untuk preferensi siswa jika dia tertarik dengan tags jurusan
-        // Ini meningkatkan skor jika ada kecocokan preferensi eksplisit dari siswa
+        // Tambahkan bonus untuk preferensi siswa jika dia tertarik dengan tags jurusan ke profil minat
         $preferenceBonus = $this->calculatePreferenceBonus($siswa, $jurusan);
+        $subScores['minat'] = min(1.0, $subScores['minat'] + $preferenceBonus);
 
-        // Gabungkan similarity dan bonus, capped pada 1.0 untuk tetap dalam range valid
-        // Contoh: similarity=0.75 + bonus=0.15 = min(1.0, 0.90) = 0.90
-        return min(1.0, $similarity + $preferenceBonus);
+        // Definisikan bobot untuk setiap parameter
+        // Tes 40%, Akademik 30%, Minat 30%
+        $weights = [
+            'tes' => 0.4,
+            'akademik' => 0.3,
+            'minat' => 0.3
+        ];
+        
+        // Gabungkan sub-skor menjadi skor akhir menggunakan pembobot yang dinormalisasi
+        return $this->calculateWeightedScore($subScores, $weights);
     }
 
     /**
@@ -144,79 +156,69 @@ class ContentBasedFilteringService extends BaseRecommendationService
      */
     private function buildSiswaProfile($siswa)
     {
-        $profile = [];
+        $profiles = [
+            'tes' => [],
+            'akademik' => [],
+            'minat' => []
+        ];
 
-        // Ekstrak data minat dan bakat siswa, default ke array kosong jika tidak ada
-        // Minat bakat biasanya berisi rating 1-5 untuk berbagai jenis minat
+        // 1. Dimensi Minat dan Bakat
         $minat = $siswa->minat_bakat ?? [];
+        if (is_string($minat)) { $minat = json_decode($minat, true) ?? []; }
         foreach ($minat as $key => $value) {
-            // Normalisasi dari skala 1-5 ke 0.0-1.0 dengan membagi 5.0
-            // Contoh: nilai 5 (minat maksimal) menjadi 1.0, nilai 1 menjadi 0.2
-            $profile["minat_{$key}"] = $value / 5.0;
+            $profiles['minat']["minat_{$key}"] = floatval($value) / 5.0;
         }
 
-        // Ekstrak data nilai akademik siswa per mata pelajaran
-        // Nilai akademik biasanya berupa angka 0-100
+        // 2. Dimensi Nilai Akademik
         $nilai = $siswa->nilai_akademik ?? [];
-        foreach ($nilai as $mata_pelajaran => $nilai) {
-            // Normalisasi dari skala 0-100 ke 0.0-1.0 dengan membagi 100.0
-            // Contoh: nilai 85 menjadi 0.85, nilai 70 menjadi 0.70
-            $profile["nilai_{$mata_pelajaran}"] = $nilai / 100.0;
+        if (is_string($nilai)) { $nilai = json_decode($nilai, true) ?? []; }
+        foreach ($nilai as $mata_pelajaran => $val) {
+            $profiles['akademik']["nilai_{$mata_pelajaran}"] = floatval($val) / 100.0;
         }
 
         // Ekstrak jawaban tes minat dan petakan ke dimensi minat yang relevan
-        // Key tes dikelompokkan per jurusan → dikonversi ke bobot minat generik
         $tes = $siswa->jawaban_tes_minat ?? [];
+        
+        // Pastikan $tes adalah array (handle jika cast di Eloquent tidak berjalan atau data masih JSON string)
+        if (is_string($tes)) {
+            $tes = json_decode($tes, true) ?? [];
+        }
 
-        // Mapping: key tes → dimensi minat yang dipengaruhi
+        // Mapping: key tes (dari dataset/seeder) → dimensi minat yang dipengaruhi
+        // Ini menghubungkan pertanyaan tes psikologi dengan kriteria teknis jurusan
         $tesMapping = [
-            // TKJ → teknologi + logika
-            'tkj_hardware'     => ['teknologi' => 1.0, 'logika' => 0.5],
-            'tkj_troubleshoot' => ['teknologi' => 0.7, 'logika' => 1.0],
-            'tkj_security'     => ['teknologi' => 0.8, 'logika' => 0.7],
-            // AKL → bisnis + logika + detail
-            'akl_pembukuan'    => ['bisnis' => 0.6, 'logika' => 0.8, 'detail_work' => 1.0],
-            'akl_pajak'        => ['bisnis' => 0.8, 'logika' => 0.7, 'detail_work' => 0.8],
-            'akl_analisis'     => ['bisnis' => 0.7, 'logika' => 1.0, 'detail_work' => 0.7],
-            // OTKP → sosial + detail + komunikasi
-            'otkp_kearsipan'   => ['sosial' => 0.4, 'detail_work' => 1.0],
-            'otkp_korespondensi' => ['sosial' => 0.7, 'detail_work' => 0.6],
-            'otkp_koordinasi'  => ['sosial' => 0.8, 'detail_work' => 0.5],
-            // BDP → bisnis + sosial + kreativitas
-            'bdp_marketing'    => ['bisnis' => 0.8, 'sosial' => 0.5, 'seni' => 0.5],
-            'bdp_jualan'       => ['bisnis' => 0.9, 'sosial' => 0.8],
-            'bdp_ecommerce'    => ['bisnis' => 1.0, 'teknologi' => 0.5, 'sosial' => 0.4],
-            // PH → sosial + komunikasi
-            'ph_pelayanan'     => ['sosial' => 1.0, 'detail_work' => 0.4],
-            'ph_fnb'           => ['sosial' => 0.7, 'seni' => 0.5],
-            'ph_hospitality'   => ['sosial' => 0.9, 'bisnis' => 0.4],
+            'problem_solving' => ['problem_solving' => 1.0, 'logika' => 0.8, 'teknologi' => 0.5],
+            'tech_interest'   => ['teknologi' => 1.0, 'logika' => 0.6, 'problem_solving' => 0.4],
+            'creative_work'   => ['seni' => 1.0, 'sosial' => 0.4, 'komunikasi' => 0.6],
+            'business_mind'   => ['bisnis' => 1.0, 'sosial' => 0.5, 'logika' => 0.4],
+            'social_skill'    => ['sosial' => 1.0, 'komunikasi' => 0.8, 'bisnis' => 0.3],
+            'analysis'        => ['logika' => 1.0, 'problem_solving' => 0.7, 'detail_work' => 0.8],
+            'leadership'      => ['sosial' => 0.7, 'bisnis' => 0.5, 'komunikasi' => 0.6],
+            'detail_work'     => ['detail_work' => 1.0, 'logika' => 0.6, 'perkantoran' => 0.8],
         ];
 
         // Akumulasi skor per dimensi minat berdasarkan jawaban tes
         $tesScores  = [];
         $tesCounts  = [];
         foreach ($tes as $key => $value) {
-            // Simpan juga sebagai tes_{key} untuk referensi langsung
-            $profile["tes_{$key}"] = $value / 5.0;
+            // Simpan juga sebagai tes_{key} untuk referensi langsung di vektor
+            $profiles['tes']["tes_{$key}"] = floatval($value) / 5.0;
 
             if (isset($tesMapping[$key])) {
                 foreach ($tesMapping[$key] as $dimension => $weight) {
-                    $tesScores[$dimension]  = ($tesScores[$dimension]  ?? 0) + ($value / 5.0) * $weight;
+                    $tesScores[$dimension]  = ($tesScores[$dimension]  ?? 0) + (floatval($value) / 5.0) * $weight;
                     $tesCounts[$dimension]  = ($tesCounts[$dimension]  ?? 0) + $weight;
                 }
             }
         }
 
-        // Rata-rata berbobot per dimensi dan gabungkan ke profil
-        // Gunakan bobot 0.4 agar tidak mendominasi data minat_bakat langsung
+        // Rata-rata berbobot per dimensi dan gabungkan ke profil tes
         foreach ($tesScores as $dimension => $score) {
             $normalized = $score / ($tesCounts[$dimension] ?? 1);
-            $existing   = $profile["minat_{$dimension}"] ?? 0;
-            // Blending: 60% dari data minat_bakat langsung + 40% dari hasil tes
-            $profile["minat_{$dimension}"] = ($existing * 0.6) + ($normalized * 0.4);
+            $profiles['tes']["minat_{$dimension}"] = $normalized;
         }
 
-        return $profile;
+        return $profiles;
     }
 
     /**
@@ -235,36 +237,36 @@ class ContentBasedFilteringService extends BaseRecommendationService
      */
     private function buildJurusanProfile($jurusan)
     {
-        $profile = [];
+        $profiles = [
+            'tes' => [],
+            'akademik' => [],
+            'minat' => []
+        ];
 
-        // Ekstrak kriteria minat yang diperlukan oleh jurusan
-        // Berisi bobot (importance) untuk setiap jenis minat yang diharapkan, skala 1-5
+        // 1. Kriteria Minat Jurusan
         $kriteriaMinat = $jurusan->kriteria_minat ?? [];
+        if (is_string($kriteriaMinat)) { $kriteriaMinat = json_decode($kriteriaMinat, true) ?? []; }
         foreach ($kriteriaMinat as $minat => $bobot) {
-            // Normalisasi bobot dari 1-5 ke 0.0-1.0
-            // Minat dengan bobot tinggi menunjukkan minat yang sangat penting untuk jurusan ini
-            $profile["minat_{$minat}"] = $bobot / 5.0;
+            $normalized = floatval($bobot) / 5.0;
+            $profiles['minat']["minat_{$minat}"] = $normalized;
+            $profiles['tes']["minat_{$minat}"] = $normalized; // Tes diukur terhadap kriteria minat
         }
 
-        // Ekstrak kriteria nilai minimum per mata pelajaran yang harus dipenuhi siswa
-        // Berisi nilai standar minimum (0-100) untuk diterima di jurusan
+        // 2. Kriteria Nilai Minimum
         $kriteriaNilai = $jurusan->kriteria_nilai ?? [];
+        if (is_string($kriteriaNilai)) { $kriteriaNilai = json_decode($kriteriaNilai, true) ?? []; }
         foreach ($kriteriaNilai as $mapel => $batas) {
-            // Normalisasi nilai minimum dari 0-100 ke 0.0-1.0
-            // Contoh: jika nilai minimum 70, menjadi 0.70
-            $profile["nilai_{$mapel}"] = $batas / 100.0;
+            $profiles['akademik']["nilai_{$mapel}"] = floatval($batas) / 100.0;
         }
 
-        // Ekstrak tags/label jurusan yang mendeskripsikan karakteristik jurusan
-        // Tags adalah string seperti "STEM", "Seni", "Bisnis", dll yang mempermudah kategorisasi
+        // 3. Tags Jurusan
         $tags = $jurusan->tags ?? [];
+        if (is_string($tags)) { $tags = json_decode($tags, true) ?? []; }
         foreach ($tags as $tag) {
-            // Setiap tag yang ada diberi nilai 1.0 (presence indicator)
-            // Tags yang tidak ada dalam array tidak akan ada dalam profil
-            $profile["tag_{$tag}"] = 1.0;
+            $profiles['minat']["tag_{$tag}"] = 1.0;
         }
 
-        return $profile;
+        return $profiles;
     }
 
     /**
@@ -292,21 +294,18 @@ class ContentBasedFilteringService extends BaseRecommendationService
      */
     private function calculatePreferenceBonus($siswa, $jurusan)
     {
-        // Ambil daftar preferensi siswa (apa yang dia inginkan), default kosong jika tidak ada
+        // Ambil daftar preferensi siswa
         $preferensi = $siswa->preferensi_jurusan ?? [];
-        // Ambil daftar tags jurusan (kategori/label jurusan)
-        $jurusanTags = $jurusan->tags ?? [];
+        if (is_string($preferensi)) { $preferensi = json_decode($preferensi, true) ?? []; }
         
-        // Akumulator untuk menghitung total bonus
+        // Ambil daftar tags jurusan
+        $jurusanTags = $jurusan->tags ?? [];
+        if (is_string($jurusanTags)) { $jurusanTags = json_decode($jurusanTags, true) ?? []; }
+        
         $bonus = 0.0;
-        // Periksa setiap preferensi siswa
         foreach ($preferensi as $pref => $value) {
-            // Jika preferensi ada dalam tags jurusan, berikan bonus
             if (in_array($pref, $jurusanTags)) {
-                // Hitung bonus: (nilai preferensi / 5.0) * 0.1
-                // Contoh: preferensi bernilai 5 pada tag yang cocok = (5/5.0)*0.1 = 0.1
-                // Contoh: preferensi bernilai 3 pada tag yang cocok = (3/5.0)*0.1 = 0.06
-                $bonus += ($value / 5.0) * 0.1; // Bonus maksimal 0.1 per preferensi yang cocok
+                $bonus += (floatval($value) / 5.0) * 0.1;
             }
         }
 
@@ -411,6 +410,11 @@ class ContentBasedFilteringService extends BaseRecommendationService
             $recommendations[] = [
                 'jurusan' => $j,
                 'skor' => 0.5,
+                'breakdown' => [
+                    'tes' => ['contribution' => 0.0, 'percentage' => '0%'],
+                    'akademik' => ['contribution' => 0.0, 'percentage' => '0%'],
+                    'minat' => ['contribution' => 0.0, 'percentage' => '0%']
+                ],
                 'ranking' => $index + 1,
                 'alasan' => 'Rekomendasi berdasarkan ketersediaan jurusan'
             ];

@@ -195,14 +195,31 @@ class ContentBasedFilteringService extends BaseRecommendationService
             'analysis'        => ['logika' => 1.0, 'problem_solving' => 0.7, 'detail_work' => 0.8],
             'leadership'      => ['sosial' => 0.7, 'bisnis' => 0.5, 'komunikasi' => 0.6],
             'detail_work'     => ['detail_work' => 1.0, 'logika' => 0.6, 'perkantoran' => 0.8],
+            
+            // ponytail: map new form keys
+            'tkj_hardware'       => ['teknologi' => 1.0, 'problem_solving' => 0.8, 'logika' => 0.6],
+            'tkj_troubleshoot'   => ['problem_solving' => 1.0, 'logika' => 0.9, 'teknologi' => 0.8],
+            'tkj_security'       => ['teknologi' => 1.0, 'logika' => 0.8, 'detail_work' => 0.7],
+            'akl_pembukuan'      => ['detail_work' => 1.0, 'logika' => 0.8, 'perkantoran' => 0.9],
+            'akl_pajak'          => ['logika' => 1.0, 'detail_work' => 0.9, 'bisnis' => 0.6],
+            'akl_analisis'       => ['logika' => 1.0, 'problem_solving' => 0.8, 'bisnis' => 0.7],
+            'otkp_kearsipan'     => ['perkantoran' => 1.0, 'detail_work' => 0.9, 'logika' => 0.5],
+            'otkp_korespondensi' => ['komunikasi' => 1.0, 'perkantoran' => 0.8, 'sosial' => 0.6],
+            'otkp_koordinasi'    => ['sosial' => 0.9, 'komunikasi' => 0.8, 'perkantoran' => 0.8],
+            'bdp_marketing'      => ['bisnis' => 1.0, 'seni' => 0.8, 'komunikasi' => 0.9],
+            'bdp_jualan'         => ['komunikasi' => 1.0, 'bisnis' => 0.9, 'sosial' => 0.8],
+            'bdp_ecommerce'      => ['teknologi' => 0.8, 'bisnis' => 1.0, 'seni' => 0.7],
+            'ph_pelayanan'       => ['sosial' => 1.0, 'komunikasi' => 0.9, 'detail_work' => 0.5],
+            'ph_fnb'             => ['seni' => 0.7, 'detail_work' => 0.8, 'sosial' => 0.6],
+            'ph_hospitality'     => ['sosial' => 1.0, 'komunikasi' => 0.9, 'bisnis' => 0.6],
         ];
 
         // Akumulasi skor per dimensi minat berdasarkan jawaban tes
         $tesScores  = [];
         $tesCounts  = [];
         foreach ($tes as $key => $value) {
-            // Simpan juga sebagai tes_{key} untuk referensi langsung di vektor
-            $profiles['tes']["tes_{$key}"] = floatval($value) / 5.0;
+            // ponytail: hapus tes_{$key} agar dimensi vektor sama dgn jurusan
+
 
             if (isset($tesMapping[$key])) {
                 foreach ($tesMapping[$key] as $dimension => $weight) {
@@ -260,12 +277,8 @@ class ContentBasedFilteringService extends BaseRecommendationService
         }
 
         // 3. Tags Jurusan
-        $tags = $jurusan->tags ?? [];
-        if (is_string($tags)) { $tags = json_decode($tags, true) ?? []; }
-        foreach ($tags as $tag) {
-            $profiles['minat']["tag_{$tag}"] = 1.0;
-        }
-
+        // ponytail: dihapus loop penambahan tag_{$tag} ke minat agar tdk mendistorsi bobot
+        
         return $profiles;
     }
 
@@ -298,15 +311,10 @@ class ContentBasedFilteringService extends BaseRecommendationService
         $preferensi = $siswa->preferensi_jurusan ?? [];
         if (is_string($preferensi)) { $preferensi = json_decode($preferensi, true) ?? []; }
         
-        // Ambil daftar tags jurusan
-        $jurusanTags = $jurusan->tags ?? [];
-        if (is_string($jurusanTags)) { $jurusanTags = json_decode($jurusanTags, true) ?? []; }
-        
+        // ponytail: cek langsung kode jurusan di array preferensi dari input form
         $bonus = 0.0;
-        foreach ($preferensi as $pref => $value) {
-            if (in_array($pref, $jurusanTags)) {
-                $bonus += (floatval($value) / 5.0) * 0.1;
-            }
+        if (isset($preferensi[$jurusan->kode_jurusan])) {
+            $bonus = (floatval($preferensi[$jurusan->kode_jurusan]) / 5.0) * 0.3;
         }
 
         // Batasi total bonus agar tidak melebihi 0.3

@@ -187,12 +187,27 @@ class CollaborativeFilteringService extends BaseRecommendationService
             'analysis'        => ['logika' => 1.0, 'problem_solving' => 0.7, 'detail_work' => 0.8],
             'leadership'      => ['sosial' => 0.7, 'bisnis' => 0.5, 'komunikasi' => 0.6],
             'detail_work'     => ['detail_work' => 1.0, 'logika' => 0.6, 'perkantoran' => 0.8],
+            // ponytail: map new form keys
+            'tkj_hardware'       => ['teknologi' => 1.0, 'problem_solving' => 0.8, 'logika' => 0.6],
+            'tkj_troubleshoot'   => ['problem_solving' => 1.0, 'logika' => 0.9, 'teknologi' => 0.8],
+            'tkj_security'       => ['teknologi' => 1.0, 'logika' => 0.8, 'detail_work' => 0.7],
+            'akl_pembukuan'      => ['detail_work' => 1.0, 'logika' => 0.8, 'perkantoran' => 0.9],
+            'akl_pajak'          => ['logika' => 1.0, 'detail_work' => 0.9, 'bisnis' => 0.6],
+            'akl_analisis'       => ['logika' => 1.0, 'problem_solving' => 0.8, 'bisnis' => 0.7],
+            'otkp_kearsipan'     => ['perkantoran' => 1.0, 'detail_work' => 0.9, 'logika' => 0.5],
+            'otkp_korespondensi' => ['komunikasi' => 1.0, 'perkantoran' => 0.8, 'sosial' => 0.6],
+            'otkp_koordinasi'    => ['sosial' => 0.9, 'komunikasi' => 0.8, 'perkantoran' => 0.8],
+            'bdp_marketing'      => ['bisnis' => 1.0, 'seni' => 0.8, 'komunikasi' => 0.9],
+            'bdp_jualan'         => ['komunikasi' => 1.0, 'bisnis' => 0.9, 'sosial' => 0.8],
+            'bdp_ecommerce'      => ['teknologi' => 0.8, 'bisnis' => 1.0, 'seni' => 0.7],
+            'ph_pelayanan'       => ['sosial' => 1.0, 'komunikasi' => 0.9, 'detail_work' => 0.5],
+            'ph_fnb'             => ['seni' => 0.7, 'detail_work' => 0.8, 'sosial' => 0.6],
+            'ph_hospitality'     => ['sosial' => 1.0, 'komunikasi' => 0.9, 'bisnis' => 0.6],
         ];
 
         $tesScores = [];
         $tesCounts = [];
         foreach ($tes as $key => $value) {
-            $profiles['tes']["tes_{$key}"] = floatval($value) / 5.0;
             if (isset($tesMapping[$key])) {
                 foreach ($tesMapping[$key] as $dimension => $weight) {
                     $tesScores[$dimension] = ($tesScores[$dimension] ?? 0) + ($value / 5.0) * $weight;
@@ -236,7 +251,7 @@ class CollaborativeFilteringService extends BaseRecommendationService
     {
         // Inisialisasi array untuk menyimpan agregat skor setiap jurusan
         $jurusanScores = [];
-        $jurusanBreakdowns = [];
+        $jurusanSimSums = []; // Menyimpan total similarity per jurusan
         
         // Hitung total similarity dari semua siswa serupa
         // Digunakan untuk normalisasi skor akhir
@@ -248,13 +263,16 @@ class CollaborativeFilteringService extends BaseRecommendationService
         // ===== STEP 1 & 2: Hitung Weighted Score =====
         // Iterasi melalui setiap siswa yang memiliki similarity > 0.1
         foreach ($similarities as $siswaId => $simData) {
-            // Ambil data siswa dengan relasi rekomendasi yang sudah diberikan
-            $siswa = Siswa::with('rekomendasis')->find($siswaId);
+            // Ambil data siswa
+            $siswa = Siswa::find($siswaId);
+            $rekoms = $siswa->rekomendasis()->where('metode', 'HYBRID')->get();
+            if ($rekoms->isEmpty()) $rekoms = $siswa->rekomendasis; // Fallback jika tidak ada hybrid
+            
             $similarityScore = $simData['total'];
             $similarityBreakdown = $simData['breakdown'];
             
             // Iterasi melalui semua jurusan yang direkomendasikan untuk siswa ini
-            foreach ($siswa->rekomendasis as $rekom) {
+            foreach ($rekoms as $rekom) {
                 // ID jurusan yang direkomendasikan
                 $jurusanId = $rekom->jurusan_id;
                 
@@ -264,11 +282,13 @@ class CollaborativeFilteringService extends BaseRecommendationService
                 // Inisialisasi skor jurusan jika belum ada
                 if (!isset($jurusanScores[$jurusanId])) {
                     $jurusanScores[$jurusanId] = 0.0;
+                    $jurusanSimSums[$jurusanId] = 0.0;
                     $jurusanBreakdowns[$jurusanId] = ['tes' => 0.0, 'akademik' => 0.0, 'minat' => 0.0];
                 }
 
                 // Akumulasi weighted score untuk jurusan ini
                 $jurusanScores[$jurusanId] += $weight;
+                $jurusanSimSums[$jurusanId] += $similarityScore;
                 
                 // Akumulasi breakdown secara proporsional dengan similarity dan skor rekomendasi
                 foreach ($similarityBreakdown as $key => $parts) {
@@ -278,21 +298,17 @@ class CollaborativeFilteringService extends BaseRecommendationService
         }
 
         // ===== STEP 3: Normalisasi Skor (0.0-1.0) =====
-        // Kita menggunakan jumlah seluruh siswa serupa (count) sebagai pembagi,
-        // bukan total similarity, agar skor menjadi "strict".
-        // Skor tinggi hanya didapat jika similarity tinggi DAN rekomendasi peer tinggi.
-        $peerCount = count($similarities);
-        
         foreach ($jurusanScores as $jurusanId => $score) {
-            // Skor mentah: rata-rata (similarity * peer_score) terhadap jumlah seluruh peer
-            $finalScore = $peerCount > 0 ? ($score / $peerCount) : 0;
+            // Skor mentah: rata-rata berbobot (weighted score / total similarity yang relevan)
+            $simSum = $jurusanSimSums[$jurusanId];
+            $finalScore = $simSum > 0 ? ($score / $simSum) : 0;
             $jurusanScores[$jurusanId] = min(1.0, $finalScore);
             
             // Format ulang breakdowns menjadi bentuk format persentase
             $normalizedBreakdown = [];
             foreach ($jurusanBreakdowns[$jurusanId] as $key => $val) {
                 // Kontribusi absolut dari komponen
-                $contrib = $peerCount > 0 ? ($val / $peerCount) : 0;
+                $contrib = $simSum > 0 ? ($val / $simSum) : 0;
                 
                 $normalizedBreakdown[$key] = [
                     'contribution' => $contrib,
